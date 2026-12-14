@@ -256,6 +256,15 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
                 return run;
             }
 
+            if (run.GetProperty("revisionAttempt").GetInt32() > 0)
+            {
+                // This scenario expects the first proposal to pass. A revision
+                // requires a separate decision and cannot finish on its own.
+                var tests = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runId}/tests", Json);
+                var output = tests[0].GetProperty("output").GetString() ?? "";
+                Assert.Fail($"Unexpected revision after the first test run. {output[..Math.Min(output.Length, 1500)]}");
+            }
+
             await Task.Delay(500);
         }
 

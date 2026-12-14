@@ -1,0 +1,13 @@
+**
+!sandbox/
+!sandbox/Dockerfile.*
+!sandbox/nuget-offline.config
+!sandbox/nuget-warmup/
+!sandbox/nuget-warmup/warmup.csproj
+!sandbox/python-warmup/
+!sandbox/python-warmup/requirements.txt
+!sandbox/node-warmup/
+!sandbox/node-warmup/package.json
+!sandbox/node-warmup/pnpm-lock.yaml
+sandbox/**/obj
+sandbox/**/bin
