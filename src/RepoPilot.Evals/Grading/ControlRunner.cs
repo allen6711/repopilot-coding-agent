@@ -63,9 +63,9 @@ public sealed class ControlRunner(FixtureBaselineProbe probe)
             throw new EvaluationRefusedException("The control catalog must cover the full task set.");
 
         Directory.CreateDirectory(destination);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = ct };
-        await Parallel.ForEachAsync(tasks, options, async (task, token) =>
+        foreach (var task in tasks)
         {
+            ct.ThrowIfCancellationRequested();
             var fixture = Fixture(root, task.RepositorySlug);
             var solution = solutions[task.Id];
             var content = ReadSource(fixture, solution.Path);
@@ -78,9 +78,9 @@ public sealed class ControlRunner(FixtureBaselineProbe probe)
             var changed = new Dictionary<string, string> { [solution.Path] = solution.Apply(content) };
 
             Task<TestEvidence> Run(Dictionary<string, string> edits, string command) =>
-                probe.MeasureAsync(fixture, command, edits, token);
+                probe.MeasureAsync(fixture, command, edits, ct);
             Task<Dictionary<string, TestEvidence>> Mutate(Dictionary<string, string> edits) =>
-                BoundaryMutation.ProbeAsync(probe, fixture, task, edits, token);
+                BoundaryMutation.ProbeAsync(probe, fixture, task, edits, ct);
 
             Console.WriteLine($"Checking {task.Id}");
             var row = new ControlCase(task.Id, await Run(original, task.BaselineTestCommand),
@@ -89,7 +89,7 @@ public sealed class ControlRunner(FixtureBaselineProbe probe)
 
             string path = Path.Combine(destination, task.Id + ".json");
             await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-            await JsonSerializer.SerializeAsync(file, row, Json, token);
-        });
+            await JsonSerializer.SerializeAsync(file, row, Json, ct);
+        }
     }
 }
