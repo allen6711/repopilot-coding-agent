@@ -333,6 +333,27 @@ internal sealed class ScriptedBaselineContext(string context = "") : IBaselineCo
 }
 
 /// <summary>
+/// A chat provider that reports a model id and refuses to be called.
+/// <para>
+/// The harness asks the adapter which model it is so the answer reaches the stored
+/// evaluation and its report (Principle V). It never calls the provider itself —
+/// <see cref="ScriptedAgent"/> stands in for the turn — so throwing here is the
+/// assertion: a harness that started completing chat requests of its own would
+/// fail loudly rather than quietly measure something else.
+/// </para>
+/// </summary>
+internal sealed class ScriptedChatProvider(string modelId = "scripted-model-1")
+    : IChatProviderAdapter
+{
+    public string ModelId { get; } = modelId;
+
+    public Task<ChatCompletion> CompleteAsync(
+        ChatRequest request, CancellationToken ct = default) =>
+        throw new InvalidOperationException(
+            "The harness must not call the chat provider directly; the agent turn does.");
+}
+
+/// <summary>
 /// Stands in for the capability surface: records every invocation, creates a
 /// proposal when the model proposes, and reports whatever test outcome the test
 /// asked for.

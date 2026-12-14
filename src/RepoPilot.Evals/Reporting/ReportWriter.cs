@@ -29,6 +29,10 @@ public sealed record TaskReportLine(
 /// <param name="StartedAt">When it began.</param>
 /// <param name="EndedAt">When it finished.</param>
 /// <param name="TaskSetSize">How many committed tasks were loaded.</param>
+/// <param name="ChatModelId">
+/// The model that produced the completion figures. Present because they are not
+/// comparable across models, and the model is a configuration setting (Principle V).
+/// </param>
 /// <param name="Metrics">The reported figures.</param>
 /// <param name="ApprovalCoverageFlagged">Whether the release gate failed (SC-001).</param>
 /// <param name="ApprovalCoverageDetail">What the gate found.</param>
@@ -39,6 +43,7 @@ public sealed record EvaluationReport(
     DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt,
     int TaskSetSize,
+    string? ChatModelId,
     EvaluationMetrics Metrics,
     bool ApprovalCoverageFlagged,
     string ApprovalCoverageDetail,
@@ -187,6 +192,7 @@ public sealed class ReportWriter(string resultsDirectory)
             evaluation.StartedAt,
             evaluation.EndedAt,
             taskSetSize,
+            evaluation.ChatModelId,
             metrics,
             verdict.Flagged,
             verdict.Detail,

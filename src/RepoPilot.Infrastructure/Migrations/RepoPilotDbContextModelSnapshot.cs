@@ -138,6 +138,10 @@ namespace RepoPilot.Infrastructure.Migrations
                     b.Property<decimal?>("AvgToolCallsPerCompletedTask")
                         .HasColumnType("numeric(6,2)");
 
+                    b.Property<string>("ChatModelId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<decimal?>("CompletionRateBaseline")
                         .HasColumnType("numeric(5,4)");
 

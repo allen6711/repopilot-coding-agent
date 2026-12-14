@@ -20,6 +20,7 @@ establish readiness.
 - [ ] CHK005 Are programmatic and interactive approvals reported as **separate counts**, with no combined "approved" figure anywhere in the report or the README? [SC-001, FR-015b]
 - [ ] CHK006 Do at least 95% of starts yield a reviewable diff in under 180 seconds, with missing proposals counted as misses and observed p95 reported separately? [SC-003]
 - [ ] CHK007 Do `LatencyBudgetTests` and `SingleRunLatencyTests` now **run rather than skip**? They are the only skips `.github/scripts/check_skips.py` allows, and the allowance exists solely because CI has no credential. [SC-003]
+- [ ] CHK008a Does the committed report name the model that produced it, and does the README row quoting a completion rate say which model? [Principle V, T151]
 - [ ] CHK008 Have the three remaining `README.md` target rows — retrieval-only completion baseline, tool-enabled completion, start-of-run-to-diff p95 — been replaced with measured values citing the report they came from? [T137, Principle V]
 - [ ] CHK009 Are MVP criteria 9 and 10 supported by the report, including the model identity, task set and limitations? [Principle V]
 

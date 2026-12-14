@@ -43,6 +43,7 @@ public sealed class EvaluationHarness(
     ITestResultStore testResults,
     IEvaluationStore evaluations,
     RunOrchestrator orchestrator,
+    IChatProviderAdapter chatProvider,
     ProgrammaticApproval approval,
     FixtureBaselineProbe baseline,
     HybridRetriever retriever,
@@ -76,7 +77,14 @@ public sealed class EvaluationHarness(
                 $"No committed tasks were found under {tasks.TasksDirectory}.");
         }
 
-        var evaluation = new EvaluationRun { TaskCount = definitions.Count };
+        // Asked at creation rather than at the end, so an evaluation polled while
+        // it runs already says which model is producing it.
+        var evaluation = new EvaluationRun
+        {
+            TaskCount = definitions.Count,
+            ChatModelId = chatProvider.ModelId,
+        };
+
         await evaluations.AddAsync(evaluation, ct);
 
         return evaluation;
@@ -163,6 +171,12 @@ public sealed class EvaluationHarness(
         var refusals = RefusalReport.Summarise(recorded);
 
         evaluation.EndedAt = DateTimeOffset.UtcNow;
+
+        // BeginAsync sets this, but ExecuteAsync is public and takes a record the
+        // caller may have built. Filling it here means no report can be written
+        // without the model that produced it.
+        evaluation.ChatModelId ??= chatProvider.ModelId;
+
         evaluation.RecallAt5 = metrics.RecallAt5;
         evaluation.CompletionRateToolEnabled = metrics.CompletionRateToolEnabled;
         evaluation.CompletionRateBaseline = metrics.CompletionRateBaseline;

@@ -599,6 +599,12 @@ components:
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
         taskCount: { type: integer }
+        chatModelId:
+          type: [string, "null"]
+          description: >-
+            The chat model that produced the completion figures. Present because
+            they are not comparable across models and the model is a configuration
+            setting, so a figure without it cannot be attributed (Principle V).
         recallAt5: { type: [number, "null"] }
         completionRateToolEnabled: { type: [number, "null"] }
         completionRateBaseline: { type: [number, "null"] }

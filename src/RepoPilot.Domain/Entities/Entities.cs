@@ -331,6 +331,23 @@ public sealed class EvaluationRun
 
     public int TaskCount { get; set; }
 
+    /// <summary>
+    /// The chat model that produced this evaluation's completion figures.
+    /// <para>
+    /// Stored because the model is configurable and the figures are not
+    /// comparable across models. A completion rate without it is a number with no
+    /// subject: Principle V requires a published figure to be traceable to the
+    /// measurement behind it, and two evaluations differing only by a setting
+    /// would otherwise be indistinguishable rows.
+    /// </para>
+    /// <para>
+    /// Null for a measurement that called no model — the retrieval-only mode does
+    /// not create one of these at all, but a record written before any task ran
+    /// has not yet asked the adapter.
+    /// </para>
+    /// </summary>
+    public string? ChatModelId { get; set; }
+
     public decimal? RecallAt5 { get; set; }
 
     public decimal? CompletionRateToolEnabled { get; set; }
