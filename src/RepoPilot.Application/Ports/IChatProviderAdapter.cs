@@ -28,7 +28,13 @@ public enum ChatRole
 /// <summary>One turn of a conversation.</summary>
 /// <param name="Role">Who produced it.</param>
 /// <param name="Text">Its text content.</param>
-public sealed record ChatMessage(ChatRole Role, string Text);
+public sealed record ChatMessage(ChatRole Role, string Text)
+{
+    public IReadOnlyList<ToolCall> Calls { get; init; } = [];
+    public IReadOnlyList<ToolReply> Replies { get; init; } = [];
+}
+
+public sealed record ToolReply(string CallId, string Content);
 
 /// <summary>
 /// A capability offered to the model, in provider-neutral form.

@@ -180,6 +180,12 @@ public sealed class Run
     /// </summary>
     public string? VerifyCommandName { get; set; }
 
+    /// <summary>Private fixed-context excerpts kept until the run terminates.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? BaselineExcerpts { get; set; }
+
+    public int ContextCharactersUsed { get; set; }
+
     public ApprovalMode ApprovalMode { get; set; } = ApprovalMode.Interactive;
 
     public Guid? EvaluationRunId { get; set; }

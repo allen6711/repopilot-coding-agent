@@ -348,6 +348,12 @@ namespace RepoPilot.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<string>("BaselineExcerpts")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ContextCharactersUsed")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 

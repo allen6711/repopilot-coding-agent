@@ -297,6 +297,7 @@ internal sealed class ScriptedAgent : IAgentTurnRunner
         "scripted"));
 
     /// <summary>What the last turn was offered. Null until a turn has run.</summary>
+    public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
     public OfferedCapabilities? LastOffered { get; private set; }
 
     public Task<ChatCompletion> TurnAsync(
@@ -309,6 +310,7 @@ internal sealed class ScriptedAgent : IAgentTurnRunner
     {
         TurnCount++;
         LastOffered = offered;
+        LastMessages = conversation.ToArray();
         return Task.FromResult(_script(TurnCount));
     }
 }

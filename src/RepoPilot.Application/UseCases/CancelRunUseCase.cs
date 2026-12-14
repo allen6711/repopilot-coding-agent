@@ -71,6 +71,7 @@ public sealed class CancelRunUseCase(
         var from = run.Stage;
 
         run.Stage = RunStateMachine.Transition(from, RunTrigger.Cancelled);
+        run.BaselineExcerpts = null;
         run.TerminalOutcome = TerminalOutcome.Cancelled;
         run.OutcomeReason = OutcomeReason.AbandonedByUser;
         run.EndedAt = DateTimeOffset.UtcNow;

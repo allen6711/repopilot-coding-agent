@@ -62,6 +62,7 @@ public sealed class StartupRecoveryService(
             // caused it.
             run.FailureStage = run.Stage;
             run.Stage = RunStage.Failed;
+            run.BaselineExcerpts = null;
             run.TerminalOutcome = TerminalOutcome.Failed;
             run.OutcomeReason = OutcomeReason.ServiceRestarted;
             run.EndedAt = DateTimeOffset.UtcNow;
