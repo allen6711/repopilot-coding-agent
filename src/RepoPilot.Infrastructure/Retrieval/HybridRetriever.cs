@@ -65,18 +65,6 @@ public sealed class HybridRetriever(
 
         var take = limit ?? options.DefaultResultLimit;
 
-        var activeVersion = await db.Repositories
-            .Where(r => r.Id == repositoryId)
-            .Select(r => r.ActiveIndexVersion)
-            .FirstOrDefaultAsync(ct);
-
-        if (activeVersion is null)
-        {
-            // Never indexed, or indexed but never swapped in. Returning nothing
-            // is correct; a run against it is refused higher up.
-            return [];
-        }
-
         var vectors = await embeddings.EmbedAsync([query], ct);
         var queryVector = new Vector(vectors[0]);
 
@@ -86,7 +74,11 @@ public sealed class HybridRetriever(
         var candidateDepth = Math.Max(take * 5, 50);
 
         var sql = $"""
-            WITH terms AS (
+            -- Read the version and its entries from one statement snapshot.
+            WITH active AS (
+                SELECT "ActiveIndexVersion" AS version FROM repositories WHERE "Id" = @repositoryId
+            ),
+            terms AS (
                 -- The query's lexemes, OR-ed together.
                 --
                 -- plainto_tsquery ANDs every term, which makes it the right tool
@@ -115,7 +107,7 @@ public sealed class HybridRetriever(
                        ) AS rank
                 FROM index_entries e, terms t
                 WHERE e."RepositoryId" = @repositoryId
-                  AND e."IndexVersion" = @version
+                  AND e."IndexVersion" = (SELECT version FROM active)
                   {(documentationOnly ? "AND e.\"Language\" = 'markdown'" : string.Empty)}
                   AND (
                         e."ContentSearchVector" @@ t.tsq
@@ -137,7 +129,7 @@ public sealed class HybridRetriever(
                        ) AS rank
                 FROM index_entries
                 WHERE "RepositoryId" = @repositoryId
-                  AND "IndexVersion" = @version
+                  AND "IndexVersion" = (SELECT version FROM active)
                   {(documentationOnly ? "AND \"Language\" = 'markdown'" : string.Empty)}
                 ORDER BY rank
                 LIMIT @depth
@@ -165,7 +157,6 @@ public sealed class HybridRetriever(
             "identifierPatterns",
             IdentifierTokens(query).Select(t => $"%{EscapeLike(t)}%").ToArray());
         command.Parameters.AddWithValue("repositoryId", repositoryId);
-        command.Parameters.AddWithValue("version", activeVersion.Value);
         command.Parameters.AddWithValue("embedding", queryVector);
         command.Parameters.AddWithValue("depth", candidateDepth);
         command.Parameters.AddWithValue("take", take);
