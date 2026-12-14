@@ -21,7 +21,7 @@ services:
       # Overridable: a developer machine often already has something on 5432,
       # and a compose file that cannot start is a worse default than a
       # configurable port.
-      - "${REPOPILOT_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${REPOPILOT_POSTGRES_PORT:-5432}:5432"
     volumes:
       - ./.postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -39,8 +39,8 @@ services:
     volumes:
       - ./deployments/otel-collector.yaml:/etc/otel/config.yaml:ro
     ports:
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
     depends_on:
       postgres:
         condition: service_healthy
