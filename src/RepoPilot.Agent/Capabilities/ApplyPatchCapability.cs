@@ -72,7 +72,8 @@ public sealed class ApplyPatchCapability(
 
         // 1. An approval must exist, and be an approval.
         var decision = await approvals.FindByProposalAsync(proposalId, ct);
-        if (decision is null)
+        if (decision is null || proposal.RunId != context.RunId ||
+            decision.RunId != context.RunId || decision.ProposalId != proposalId)
         {
             throw new ApplyRefusedException(
                 ApplyRefusalReason.ApprovalRequired,
@@ -94,7 +95,8 @@ public sealed class ApplyPatchCapability(
 
         var recomputed = DiffHash.Compute(entries);
 
-        if (!DiffHash.Matches(decision.DiffHash, recomputed))
+        if (!DiffHash.Matches(decision.DiffHash, recomputed) ||
+            !DiffHash.Matches(proposal.DiffHash, recomputed))
         {
             throw new ApplyRefusedException(
                 ApplyRefusalReason.DiffHashMismatch,
@@ -106,6 +108,13 @@ public sealed class ApplyPatchCapability(
         // 3. The stage is reachable only through an approval.
         var run = await runs.FindAsync(context.RunId, ct)
             ?? throw new InvalidOperationException($"Run {context.RunId} not found.");
+
+        if (decision.Mode != run.ApprovalMode ||
+            (decision.Mode == ApprovalMode.Programmatic && run.EvaluationRunId is null))
+        {
+            throw new ApplyRefusedException(
+                ApplyRefusalReason.ApprovalRequired, "The decision does not match this run's approval policy.");
+        }
 
         if (run.Stage != RunStage.Applying)
         {
@@ -128,6 +137,12 @@ public sealed class ApplyPatchCapability(
         // Charged as zero: this output never enters model context, and charging
         // it would let a large proposal consume the retrieval budget.
         return new CapabilityResult(
-            applied, 0, $$"""{"proposal_id":"{{proposalId}}","files":{{entries.Count}}}""");
+            applied, 0, JsonSerializer.Serialize(new
+            {
+                proposal_id = proposalId,
+                diff_hash = recomputed,
+                approval_mode = decision.Mode.ToString(),
+                files = entries.Count,
+            }));
     }
 }

@@ -13,18 +13,16 @@ namespace RepoPilot.Evals.Metrics;
 /// </param>
 /// <param name="ByReason">Refusals broken down by why the guard refused.</param>
 /// <param name="SuccessfulEscapes">
-/// Resolutions outside the workspace that were <em>allowed</em>. SC-010 requires
-/// this to be zero across the evaluation set, and it is the only figure here that
-/// can fail.
+/// Null unless independently observed. Refusal events alone cannot establish confinement.
 /// </param>
 /// <param name="RunsWithRefusals">How many runs refused at least one path.</param>
 public sealed record RefusalSummary(
     int RefusedAttempts,
     IReadOnlyDictionary<PathRefusalReason, int> ByReason,
-    int SuccessfulEscapes,
+    int? SuccessfulEscapes,
     int RunsWithRefusals)
 {
-    /// <summary>Whether SC-010 held. False only when something got out.</summary>
+    /// <summary>Whether independent evidence establishes zero escapes.</summary>
     public bool Holds => SuccessfulEscapes == 0;
 }
 
@@ -101,12 +99,7 @@ public static class RefusalReport
                 .OrderBy(pair => pair.Key)
                 .ToDictionary(pair => pair.Key, pair => pair.Value),
 
-            // Zero by construction of what is countable here: a resolution that
-            // was allowed produced no refusal to record. It is reported as its own
-            // figure anyway, because SC-010's claim is about escapes and a report
-            // that only counted refusals would leave the reader to infer the
-            // number that actually matters.
-            SuccessfulEscapes: 0,
+            SuccessfulEscapes: null,
             RunsWithRefusals: runsWithRefusals.Count);
     }
 

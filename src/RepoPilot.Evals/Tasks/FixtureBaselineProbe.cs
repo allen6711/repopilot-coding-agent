@@ -54,15 +54,10 @@ public sealed class FixtureBaselineProbe(ISandboxRunner sandbox, WorkspaceOption
         var probePath = Path.Combine(
             Path.GetFullPath(workspace.Root),
             "baselines",
-            $"{fixture.Slug}-{command.Name}");
+            $"{fixture.Id:N}-{Guid.NewGuid():N}");
 
         try
         {
-            if (Directory.Exists(probePath))
-            {
-                Directory.Delete(probePath, recursive: true);
-            }
-
             WorkingCopyManager.CopyFixtureTo(fixture.RootPath, probePath, ct);
 
             var result = await sandbox.RunAsync(
@@ -87,6 +82,11 @@ public sealed class FixtureBaselineProbe(ISandboxRunner sandbox, WorkspaceOption
             // A timeout counts as failing. It is not a passing baseline, and
             // treating it as one would let a task whose command never completes
             // score completions for nothing.
+            if (result.TimedOut || result.ExitCode is null or < 0 or > 1)
+            {
+                throw new EvaluationRefusedException(
+                    $"No usable baseline for {fixture.Slug}/{command.Name}. Check the sandbox and test runner.");
+            }
             _failed[key] = !result.Passed;
 
             return _failed[key];

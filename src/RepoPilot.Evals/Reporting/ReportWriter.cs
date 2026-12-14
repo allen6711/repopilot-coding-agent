@@ -20,7 +20,13 @@ public sealed record TaskReportLine(
     bool RelevantFileInTop5,
     bool SuccessConditionMet,
     int ToolCallCount,
-    int DurationMs);
+    int DurationMs)
+{
+    public required string Outcome { get; init; }
+    public required string ApprovalMode { get; init; }
+    public required ApplicationAudit Applications { get; init; }
+    public required bool Collectable { get; init; }
+}
 
 /// <summary>
 /// The committed evaluation report.

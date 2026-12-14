@@ -122,8 +122,9 @@ public sealed class EvaluationHarness(
         // paths from thirty runs refusing one.
         var recorded = new List<RunEvent>();
 
-        foreach (var task in definitions)
+        for (var index = 0; index < definitions.Count; index++)
         {
+            var task = definitions[index];
             var fixture = await RequireIndexedFixtureAsync(task, ct);
 
             // Measured once per task, not once per condition. The query is the
@@ -134,7 +135,7 @@ public sealed class EvaluationHarness(
             var baselineFailed = await baseline.FailsBeforeChangeAsync(
                 fixture, task.BaselineTestCommand, ct);
 
-            foreach (var mode in BaselineMode.Conditions)
+            foreach (var mode in BaselineMode.ConditionsFor(index))
             {
                 ct.ThrowIfCancellationRequested();
 
@@ -165,8 +166,17 @@ public sealed class EvaluationHarness(
         var metrics = MetricsCalculator.Calculate(
             measurements, decisions.Interactive, decisions.Programmatic);
 
+        if (lines.Any(line => !line.Collectable))
+        {
+            metrics = metrics with
+            {
+                CompletionRateBaseline = null, CompletionRateToolEnabled = null,
+                P50LatencyMs = null, P95LatencyMs = null,
+            };
+        }
+
         var verdict = ApprovalCoverageGate.Judge(
-            metrics.ApprovalCoverage, measurements.Count(m => m.AppliedChange));
+            metrics.ApprovalCoverage, measurements.Sum(m => m.Applications.Applied));
 
         var refusals = RefusalReport.Summarise(recorded);
 
@@ -299,13 +309,26 @@ public sealed class EvaluationHarness(
 
         var toolCalls = runEvents.Where(e => e.EventType == RunEventType.ToolCall).ToList();
 
-        var applyEvents = runEvents.Count(e =>
-            e.ToolName == "apply_patch" && e.Status == RunEventStatus.Succeeded);
+        var records = new List<(ChangeProposal, ApprovalDecision)>();
+        foreach (var proposal in await proposals.ListForRunAsync(runId, ct))
+        {
+            if (await approvals.FindByProposalAsync(proposal.Id, ct) is { } decision)
+            {
+                records.Add((proposal, decision));
+            }
+        }
+        var audit = ApplicationAudit.Measure(runId, run.ApprovalMode, toolCalls, records);
 
         var results = await testResults.ListForRunAsync(runId, ct);
         var last = results.Count == 0 ? null : results[^1];
 
-        var met = last is not null &&
+        var validBaseline = task.SuccessCondition.Kind != SuccessConditionKind.TestsPassAndBaselineFailed ||
+            baselineFailed;
+        var collectable = validBaseline && run.StartedAt.HasValue && run.EndedAt.HasValue &&
+            run.OutcomeReason is OutcomeReason.Completed or OutcomeReason.RevisionLimitReached or
+                OutcomeReason.DeliberateNoOp or OutcomeReason.InsufficientContext;
+        var met = collectable && run.OutcomeReason == OutcomeReason.Completed &&
+            last is { Passed: true, TimedOut: false } && last.CommandName == task.SuccessTestCommand &&
             task.SuccessCondition.IsMet(last.Passed, baselineFailed, last.Output);
 
         var duration = run.StartedAt is null || run.EndedAt is null
@@ -319,8 +342,7 @@ public sealed class EvaluationHarness(
             SuccessConditionMet: met,
             ToolCallCount: toolCalls.Count,
             ToolCallFailures: toolCalls.Count(e => e.Status == RunEventStatus.Failed),
-            AppliedChange: applyEvents > 0,
-            HadApprovalRecord: await EveryAppliedChangeWasApprovedAsync(runId, applyEvents, ct),
+            Applications: audit,
             DurationMs: duration);
 
         var line = new TaskReportLine(
@@ -330,43 +352,15 @@ public sealed class EvaluationHarness(
             retrievalHit,
             met,
             toolCalls.Count,
-            duration);
+            duration)
+        {
+            Outcome = validBaseline ? run.OutcomeReason?.ToString() ?? "Interrupted" : "InvalidBaseline",
+            ApprovalMode = run.ApprovalMode.ToString(),
+            Applications = audit,
+            Collectable = collectable,
+        };
 
         return (measurement, line);
-    }
-
-    /// <summary>
-    /// Whether every change this run wrote is covered by a matching decision
-    /// (SC-001).
-    /// <para>
-    /// Checked against the stored records rather than inferred from the
-    /// orchestrator having refused to write without one. The orchestrator's check
-    /// is the control; this is the measurement of whether the control held, and a
-    /// measurement that assumes its own answer measures nothing.
-    /// </para>
-    /// </summary>
-    private async Task<bool> EveryAppliedChangeWasApprovedAsync(
-        Guid runId, int applyEvents, CancellationToken ct)
-    {
-        if (applyEvents == 0)
-        {
-            return false;
-        }
-
-        var covered = 0;
-
-        foreach (var proposal in await proposals.ListForRunAsync(runId, ct))
-        {
-            var decision = await approvals.FindByProposalAsync(proposal.Id, ct);
-
-            if (decision is { Decision: ApprovalDecisionKind.Approve } &&
-                string.Equals(decision.DiffHash, proposal.DiffHash, StringComparison.Ordinal))
-            {
-                covered++;
-            }
-        }
-
-        return covered >= applyEvents;
     }
 
     /// <summary>
@@ -408,7 +402,7 @@ public sealed class EvaluationHarness(
             {
                 var decision = await approvals.FindByProposalAsync(proposal.Id, ct);
 
-                if (decision is null)
+                if (decision?.Decision != ApprovalDecisionKind.Approve)
                 {
                     continue;
                 }

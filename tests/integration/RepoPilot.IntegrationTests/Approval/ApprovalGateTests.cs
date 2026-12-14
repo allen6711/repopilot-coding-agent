@@ -232,6 +232,21 @@ public sealed class ApprovalGateTests(PostgresFixture postgres) : IDisposable
     }
 
     [RequiresDockerFact]
+    public async Task AnApprovalCannotAuthorizeAnotherRunsWorkspace()
+    {
+        await using var db = postgres.CreateContext();
+        var source = await ScaffoldAsync(db);
+        var other = await ScaffoldAsync(db);
+        await CreateDecide(db).DecideAsync(source.Proposal.Id, ApprovalDecisionKind.Approve,
+            source.Proposal.DiffHash, "reviewer@example.test");
+        var apply = CreateApply(db, CreateManager(db, Path.GetDirectoryName(other.Workspace.FullPath)!));
+        var args = JsonSerializer.Serialize(new { proposal_id = source.Proposal.Id });
+        var error = await Assert.ThrowsAsync<ApplyRefusedException>(() => apply.InvokeAsync(Context(other), args));
+        Assert.Equal(ApplyRefusalReason.ApprovalRequired, error.Reason);
+        Assert.Equal(OriginalContent, ReadWorkspaceFile(other));
+    }
+
+    [RequiresDockerFact]
     public async Task AnApprovedProposalApplies()
     {
         // The gate must permit, not only refuse. A gate that never opens would

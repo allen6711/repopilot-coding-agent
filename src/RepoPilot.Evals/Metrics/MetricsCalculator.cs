@@ -14,14 +14,7 @@ namespace RepoPilot.Evals.Metrics;
 /// <param name="SuccessConditionMet">Whether the task's own condition was satisfied.</param>
 /// <param name="ToolCallCount">Recorded capability invocations for the run.</param>
 /// <param name="ToolCallFailures">How many of those were recorded as failed.</param>
-/// <param name="AppliedChange">
-/// Whether anything was written to the working copy. Approval coverage counts
-/// applied changes, not runs — a run that proposed nothing had nothing to approve
-/// and neither passes nor fails the check.
-/// </param>
-/// <param name="HadApprovalRecord">
-/// Whether a decision record exists whose hash matches the applied change.
-/// </param>
+/// <param name="Applications">Successful writes and their matched approval records.</param>
 /// <param name="DurationMs">Wall-clock duration of the run.</param>
 public sealed record TaskMeasurement(
     string TaskId,
@@ -30,8 +23,7 @@ public sealed record TaskMeasurement(
     bool SuccessConditionMet,
     int ToolCallCount,
     int ToolCallFailures,
-    bool AppliedChange,
-    bool HadApprovalRecord,
+    ApplicationAudit Applications,
     int DurationMs);
 
 /// <summary>
@@ -112,7 +104,7 @@ public static class MetricsCalculator
             .Select(g => g.Any(m => m.RelevantFileInTop5))
             .ToList();
 
-        var applied = measurements.Where(m => m.AppliedChange).ToList();
+        var applied = measurements.Sum(m => m.Applications.Applied);
         var completed = measurements.Where(m => m.SuccessConditionMet).ToList();
 
         var totalToolCalls = measurements.Sum(m => m.ToolCallCount);
@@ -133,7 +125,7 @@ public static class MetricsCalculator
                 toolEnabled.Count(m => m.SuccessConditionMet), toolEnabled.Count),
             CompletionRateBaseline: Share(
                 baseline.Count(m => m.SuccessConditionMet), baseline.Count),
-            ApprovalCoverage: Share(applied.Count(m => m.HadApprovalRecord), applied.Count),
+            ApprovalCoverage: Share(measurements.Sum(m => m.Applications.Matched), applied),
             InteractiveApprovals: interactiveApprovals,
             ProgrammaticApprovals: programmaticApprovals,
             ToolSuccessRate: Share(totalToolCalls - totalFailures, totalToolCalls),
