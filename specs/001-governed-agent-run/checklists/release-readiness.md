@@ -38,8 +38,8 @@ entry for the following [quickstart scenarios](../quickstart.md).
 ## Checks without a provider credential
 
 - [ ] CHK015 Are the build, unit, integration, E2E and UI results linked for the release commit, including every skip and its reason?
-- [ ] CHK016 Are the ranked paths and hit decisions reproducible on the same index and after a fresh rebuild? [SC-007]
-- [ ] CHK017 Does the README link the measured task Hit@5 with its numerator, denominator and comparison to the 80% development target? [SC-005]
+- [x] CHK016 Are the ranked paths and hit decisions reproducible on the same index and after a fresh rebuild? [SC-007] See the [recorded replay](../../../evals/results/20261214-retrieval/snapshot/replay.json) at 8038c60.
+- [x] CHK017 Does the README link the measured task Hit@5 with its numerator, denominator and comparison to the 80% development target? [SC-005]
 - [ ] CHK018 Has the force-added `.env` in `evals/fixtures/adversarial-content/config/` been checked against whatever secret scanner runs on the release? It is test data with a fake token and the exclusion test needs it committed, but it will look like a leaked credential to a scanner that does not read the surrounding comment. [FR-025a]
 - [ ] CHK019 Has every security-relevant change on the branch been reviewed against Principles I and II explicitly, naming which tests cover it? The constitution requires the review to state its coverage, not merely to happen. [Constitution, Development Workflow]
 - [ ] CHK020 Is the pull request's compliance review recorded, with any deviation carrying an expiry condition? Undocumented deviations are defects. [Constitution, Governance]

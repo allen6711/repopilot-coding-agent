@@ -93,6 +93,13 @@ must use the same fixture, task text and verification command. Keep relevance la
 reference notes out of the model context. Test the fixed-context condition with proposal-only
 access and the tool-enabled condition with four extra read capabilities.
 
+The orchestrator persists the fixed excerpts and context usage while waiting for a decision.
+The API excludes the excerpts from run responses. Terminal transitions, cancellation and
+startup recovery clear the excerpt field. Index entries, approved diffs and test results remain
+in the local database. Treat backups as sensitive. Apply the chat-model and run-context EF
+migrations before starting the API. Existing runs start with no cached excerpts and zero
+recorded context usage. Historical events without a content hash cannot prove a match.
+
 The retrieval benchmark measures search before any model turn. Record the source revision,
 fixture and task digests, ranking parameters and environment. Break ties using stable source
 coordinates so that database-generated IDs cannot decide a rank. Compare both repeated queries
