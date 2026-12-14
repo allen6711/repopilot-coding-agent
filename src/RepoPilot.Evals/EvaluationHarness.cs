@@ -4,6 +4,7 @@ using RepoPilot.Application.Ports;
 using RepoPilot.Application.Runs;
 using RepoPilot.Domain.Entities;
 using RepoPilot.Domain.Runs;
+using RepoPilot.Evals.Grading;
 using RepoPilot.Evals.Metrics;
 using RepoPilot.Evals.Modes;
 using RepoPilot.Evals.Reporting;
@@ -133,14 +134,13 @@ public sealed class EvaluationHarness(
             var (retrievalHit, _) = await RecallAt5.MeasureAsync(retriever, fixture.Id, task, ct);
 
             var original = await baseline.MeasureAsync(fixture, task.BaselineTestCommand, null, ct);
-            var baselineFailed = original.Failed > 0;
 
             foreach (var mode in BaselineMode.ConditionsFor(index))
             {
                 ct.ThrowIfCancellationRequested();
 
                 var (measurement, line) = await RunOneAsync(
-                    task, fixture, evaluation.Id, mode, retrievalHit, baselineFailed, recorded, ct);
+                    task, fixture, evaluation.Id, mode, retrievalHit, original, recorded, ct);
 
                 measurements.Add(measurement);
                 lines.Add(line);
@@ -230,7 +230,7 @@ public sealed class EvaluationHarness(
         Guid evaluationId,
         EvaluationMode mode,
         bool retrievalHit,
-        bool baselineFailed,
+        TestEvidence original,
         List<RunEvent> recorded,
         CancellationToken ct)
     {
@@ -262,7 +262,7 @@ public sealed class EvaluationHarness(
                 ex, "Task {Task} ({Mode}) ended in failure.", task.Id, mode);
         }
 
-        return await MeasureAsync(task, run.Id, mode, retrievalHit, baselineFailed, recorded, ct);
+        return await MeasureAsync(task, fixture, run.Id, mode, retrievalHit, original, recorded, ct);
     }
 
     /// <summary>
@@ -294,10 +294,11 @@ public sealed class EvaluationHarness(
     /// </summary>
     private async Task<(TaskMeasurement, TaskReportLine)> MeasureAsync(
         EvaluationTaskDefinition task,
+        RepositoryFixture fixture,
         Guid runId,
         EvaluationMode mode,
         bool retrievalHit,
-        bool baselineFailed,
+        TestEvidence original,
         List<RunEvent> recorded,
         CancellationToken ct)
     {
@@ -322,14 +323,28 @@ public sealed class EvaluationHarness(
         var results = await testResults.ListForRunAsync(runId, ct);
         var last = results.Count == 0 ? null : results[^1];
 
-        var validBaseline = task.SuccessCondition.Kind != SuccessConditionKind.TestsPassAndBaselineFailed ||
-            baselineFailed;
+        bool validBaseline = TaskGrader.ValidBaseline(task, original);
         var collectable = validBaseline && run.StartedAt.HasValue && run.EndedAt.HasValue &&
             run.OutcomeReason is OutcomeReason.Completed or OutcomeReason.RevisionLimitReached or
                 OutcomeReason.DeliberateNoOp or OutcomeReason.InsufficientContext;
-        var met = collectable && run.OutcomeReason == OutcomeReason.Completed &&
-            last is { Passed: true, TimedOut: false } && last.CommandName == task.SuccessTestCommand &&
-            task.SuccessCondition.IsMet(last.Passed, baselineFailed, last.Output);
+        var grade = new Grade(validBaseline ? "NoVerifiedChange" : "InvalidBaseline", collectable);
+        var candidate = last is null ? null : TestEvidence.Parse(last.Passed, last.ExitCode, last.TimedOut, last.Output);
+        var variants = new Dictionary<string, TestEvidence>();
+        if (collectable && run.OutcomeReason == OutcomeReason.Completed)
+        {
+            if (candidate is null || last!.CommandName != task.SuccessTestCommand ||
+                last.RevisionAttempt != run.RevisionAttempt || !last.Passed)
+            {
+                grade = new("InvalidVerificationEvidence", false);
+            }
+            else
+            {
+                (grade, variants) = await TaskGrader.GradeRunAsync(
+                    baseline, fixture, task, original, candidate, audit, records, ct);
+            }
+        }
+        collectable &= grade.Measured;
+        var met = collectable && grade.Passed;
 
         var duration = run.StartedAt is null || run.EndedAt is null
             ? 0
@@ -358,6 +373,10 @@ public sealed class EvaluationHarness(
             ApprovalMode = run.ApprovalMode.ToString(),
             Applications = audit,
             Collectable = collectable,
+            GradeReason = grade.Reason,
+            Baseline = original,
+            Verification = candidate,
+            Variants = variants,
         };
 
         return (measurement, line);

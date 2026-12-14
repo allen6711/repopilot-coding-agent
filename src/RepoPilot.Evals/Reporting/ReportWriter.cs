@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RepoPilot.Domain.Entities;
+using RepoPilot.Evals.Grading;
 using RepoPilot.Evals.Metrics;
 
 namespace RepoPilot.Evals.Reporting;
@@ -26,6 +27,10 @@ public sealed record TaskReportLine(
     public required string ApprovalMode { get; init; }
     public required ApplicationAudit Applications { get; init; }
     public required bool Collectable { get; init; }
+    public required string GradeReason { get; init; }
+    public required TestEvidence Baseline { get; init; }
+    public required TestEvidence? Verification { get; init; }
+    public required IReadOnlyDictionary<string, TestEvidence> Variants { get; init; }
 }
 
 /// <summary>
@@ -54,7 +59,10 @@ public sealed record EvaluationReport(
     bool ApprovalCoverageFlagged,
     string ApprovalCoverageDetail,
     RefusalSummary Refusals,
-    IReadOnlyList<TaskReportLine> Tasks);
+    IReadOnlyList<TaskReportLine> Tasks)
+{
+    public string Grader => TaskGrader.Version;
+}
 
 /// <summary>One task's line in a retrieval-only report.</summary>
 /// <param name="TaskId">Which committed task.</param>
