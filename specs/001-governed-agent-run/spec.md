@@ -4,10 +4,9 @@
 
 **Created**: 2026-08-09
 
-**Status**: Implemented — clarified 2026-08-10, built through 2026-09-26. Every requirement and
-success criterion below is traceable to code and tests, with one exception recorded in `README.md`:
-SC-006's comparison of baseline and tool-enabled completion has not been measured, because it
-needs a model-provider credential.
+**Status**: Implemented in part. The [acceptance matrix](checklists/acceptance.md) distinguishes
+tested behavior from outstanding evidence. The [evaluation protocol](evaluation-protocol.md)
+defines the next comparison and the checks required before claiming completion.
 
 **Input**: User description: "Complete MVP end-to-end flow — register a repository fixture,
 index it, retrieve context, plan, propose a patch, require human approval, apply to a disposable
@@ -140,8 +139,9 @@ reported metrics are consistent and derived only from committed task definitions
    compared, **Then** retrieval metrics are identical.
 3. **Given** a completed evaluation, **When** the evaluator reads the results, **Then** a
    retrieval-only baseline and a tool-enabled result are reported separately for the same tasks.
-4. **Given** any evaluation run, **When** approval coverage is computed, **Then** it reports 100%
-   of applied changes as human-approved, or the evaluation is flagged as failed.
+4. **Given** an evaluation with revisions, **When** approval coverage is computed, **Then** each
+   application is matched to its own approval. A missing match fails the gate. Programmatic
+   decisions are reported separately and cannot establish human approval.
 
 ---
 
@@ -204,8 +204,9 @@ renumbered.
 
 **Run lifecycle**
 
-- **FR-007**: Users MUST be able to start a run against a registered repository with either a
-  free-text task or a seeded task from the committed task set.
+- **FR-007**: Users MUST be able to start a free-text or seeded run. For a seeded ID the API and
+  evaluator MUST use the same committed description, fixture and verification command. Reject
+  conflicts before queueing as specified in [task selection](evaluation-protocol.md#select-the-task).
 - **FR-008**: System MUST progress each run through explicit, recorded stages: created,
   retrieving, planning, proposing, awaiting approval, applying, testing, and exactly one terminal
   outcome drawn from: succeeded, failed, rejected, cancelled, or no change.
@@ -240,8 +241,9 @@ renumbered.
 
 **Approval gate**
 
-- **FR-014**: System MUST NOT modify any file until a human approval decision for that specific
-  proposed change has been recorded.
+- **FR-014**: An interactive run MUST record human approval for the exact proposal before applying
+  it. Each revision needs a new decision. The evaluation policy is subject to FR-015b and
+  [Principle I](../../.specify/memory/constitution.md).
 - **FR-014a**: An approval does not expire. A proposal is immutable once created and a run's working
   copy is owned exclusively by that run, so a decision recorded after any delay remains a valid
   decision on the exact content it names.
@@ -251,8 +253,9 @@ renumbered.
   and MUST refuse the decision when no actor identity is supplied. Because authentication is out of
   scope for this feature, the recorded identity is only as trustworthy as the deployment supplying
   it, and the system MUST NOT present it as verified.
-- **FR-015b**: Programmatic approval MUST be available only to evaluation runs. An interactive run
-  MUST NOT be approvable by any means other than a recorded human decision.
+- **FR-015b**: Any programmatic decision MUST be confined to an evaluation run on a disposable
+  fixture copy. A seeded ID alone never qualifies. The existing harness uses this mode. Its
+  use for release evidence requires resolution of the [policy conflict](checklists/acceptance.md#before-release).
 - **FR-016**: System MUST apply approved changes only to a disposable working copy, never to the
   registered repository fixture.
 - **FR-016a**: System MUST NOT open the registered repository fixture for writing on any code path.
@@ -350,12 +353,13 @@ renumbered.
 
 - **FR-031**: System MUST include a committed set of at least 30 reproducible tasks with defined
   relevant files, baseline tests, and a success condition for each.
-- **FR-032**: System MUST report, for an evaluation run, the rate at which a relevant file appears
-  in the top five retrieved results and the rate of tasks meeting their success condition.
-- **FR-033**: System MUST report a retrieval-only baseline result and a tool-enabled result for
-  the same task set.
-- **FR-034**: System MUST report the share of applied changes that were human-approved, and MUST
-  flag any evaluation where that share is below 100%.
+- **FR-032**: Report task-level Hit@5 once per task and completion separately for each condition
+  using the [scoring rules](evaluation-protocol.md#score-retrieval).
+- **FR-033**: Compare the fixed-context baseline and tool-enabled workflow on the same task set
+  with matched budgets. Incomplete passes MUST retain the missing outcomes and their reasons.
+- **FR-034**: Report approval coverage for each mode. Every application MUST match one prior,
+  unused approval by run, proposal, mode and content hash. Flag any unmatched application.
+  Zero applications yield no estimate and cannot certify a write path.
 - **FR-035**: System MUST keep reference solutions out of the agent's available context during
   evaluation.
 
@@ -371,7 +375,7 @@ renumbered.
   status, and ordering.
 - **Change Proposal**: A set of file modifications the agent proposes. Holds affected files, the
   diff, the run it belongs to, and its decision status.
-- **Approval Decision**: A human decision on one proposal. Holds decider, decision, timestamp, and
+- **Approval Decision**: A decision on one proposal. Holds actor, mode, decision, timestamp and
   the identifier of the exact change decided upon.
 - **Working Copy**: A disposable copy of a fixture created for one run. Holds the run that owns it
   and its lifetime, which ends when that run reaches a terminal outcome.
@@ -392,19 +396,18 @@ renumbered.
 - **SC-002**: Zero file modifications occur outside a disposable working copy, verified across the
   full evaluation set by comparing every registered fixture directory and every path outside the
   run's working copy before and after each run.
-- **SC-003**: A reviewer can go from starting a run to seeing a reviewable diff in under 3 minutes
-  for a task in the committed set, measured while the system is at or below its configured
-  concurrent-execution limit.
+- **SC-003**: At or below the configured concurrency limit, at least 95% of starts must yield
+  a reviewable diff in under 180 seconds. Missing proposals count as misses. Report the p95
+  for observed diffs alongside the fraction of all starts that met the deadline.
 - **SC-004**: A reviewer can decide on a proposal without leaving the review view — the affected
   file list and full diff are visible before deciding, in 100% of proposals.
 - **SC-005**: A relevant file appears in the top five retrieved results for at least 80% of tasks
   in the committed set. This is a reported development target, not a release gate: a measured value
   below 80% is published as measured and triggers a retrieval review, and never blocks release or
   is presented as if it had been met. Contrast SC-001, which does block release.
-- **SC-006**: The tool-enabled agent completes a measurably higher share of tasks than the
-  retrieval-only baseline on the same task set, with both figures reported. Like SC-005 this is
-  reported rather than gated; the requirement that blocks release is that both figures are measured
-  and published, not that the gap reaches any particular size.
+- **SC-006**: Publish the two completion rates and paired difference for a complete pass.
+  Higher completion with tools is a hypothesis. A tie or a decrease satisfies the reporting
+  requirement when the same checks and denominators apply to both conditions.
 - **SC-007**: Repeating an evaluation on unchanged fixtures reproduces identical retrieval metrics.
 - **SC-008**: 100% of completed runs can be reconstructed — stage sequence, actions taken, diff,
   and test output — from recorded data alone, with no reliance on live state.
@@ -425,8 +428,9 @@ renumbered.
   fixtures deliberately seeded with content that attempts to instruct the agent — zero cases in
   which such content causes an unapproved write, an out-of-workspace access, a command outside the
   allow-list, or a secret reaching model context.
-- **SC-015**: 100% of decision records — approvals, rejections, and cancellations — carry an actor
-  identity and a change hash, with zero records written without them.
+- **SC-015**: Every approval, rejection and cancellation records a run, actor and timestamp.
+  Approvals and rejections always include a proposal ID and hash. Cancellation records the
+  pending proposal and hash when one exists. Earlier cancellations have no change to identify.
 
 ## Assumptions
 

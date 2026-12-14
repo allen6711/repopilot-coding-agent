@@ -1,10 +1,12 @@
 # RepoPilot — Governed Repository Coding Agent
 
-RepoPilot is a full-stack software-engineering agent that accepts a repository task, retrieves relevant code context, uses constrained repository tools, proposes a patch, runs tests inside an isolated container, and requires human approval before any repository write operation.
+RepoPilot is a C# and ASP.NET Core coding agent for small, registered repository fixtures.
+It retrieves code, proposes changes and runs allow-listed tests in Docker. Interactive runs
+require a reviewer's approval before applying a change to a disposable copy.
 
-The goal is not to build a replacement for a commercial coding assistant. The project focuses on the engineering patterns behind a trustworthy agentic application: retrieval, tool use, controlled workflows, evaluation, observability, and human-in-the-loop governance.
-
-> Status: planned / under development. Evaluation values in this README must be replaced with measured results before they are presented as project outcomes.
+**Under development.** Two retrieval reports are available. The end-to-end tests use a scripted
+chat adapter. A live comparison of task completion is still open. See the
+[acceptance matrix](specs/001-governed-agent-run/checklists/acceptance.md) for evidence by requirement.
 
 ## Why this project
 
@@ -94,7 +96,8 @@ MVP should use **one agent with a small set of well-defined tools**. Do not intr
 
 ## Required tools
 
-MVP exposes only these tools to the model:
+The model can use the four read tools and propose a change. Only the backend can invoke
+`apply_patch` and `run_tests`.
 
 | Tool | Permission | Purpose |
 | --- | --- | --- |
@@ -121,20 +124,17 @@ A retrieval result should contain:
 - retrieval score;
 - optional symbol/language metadata.
 
-Use hybrid retrieval if practical: lexical search for exact identifiers plus vector retrieval for semantic context.
+Hybrid search combines PostgreSQL lexical ranking with pgvector cosine ranking. The default
+embedding hashes token features, so overlap in vocabulary matters. Semantic retrieval remains
+unverified.
 
 ## Governance and safety controls
 
-Required controls:
-
-- all repository write operations require explicit user approval;
-- all code execution happens inside an isolated Docker container;
-- test commands come from a repository-specific allow list/configuration, not arbitrary model-generated shell commands;
-- path traversal outside the repository workspace is rejected;
-- repository credentials/secrets are never passed to the model;
-- file size and retrieved-context limits are enforced;
-- every tool call records tool name, timing, status, and run ID;
-- every approved/rejected write action is audit logged.
+- Require explicit approval of each interactive change and record programmatic decisions separately.
+- Run only fixture-approved test commands inside the isolated container.
+- Reject paths outside the working copy and keep secrets out of model context.
+- Enforce file size and context limits at invocation.
+- Record timing, status and run ID for each tool call and audit each approval or rejection.
 
 Optional authentication stretch goal: Microsoft Entra ID / OIDC with Viewer, Developer, and Admin roles.
 
@@ -175,132 +175,78 @@ State transitions must be explicit in backend code rather than inferred only fro
 
 ## Evaluation plan
 
-Create a committed evaluation dataset of at least **30 reproducible tasks** across one or more small repository fixtures.
-
-Recommended task mix:
-
-- 8 bug fixes;
-- 6 input-validation changes;
-- 6 small API behavior changes;
-- 5 refactors with unchanged tests;
-- 5 test-generation/fix tasks.
-
-Each task should define ground truth:
-
-- task description;
-- relevant files;
-- baseline tests;
-- expected tests after fix;
-- success command;
-- optional reference patch kept outside the model context.
+Each [task](evals/tasks) identifies its fixture, relevant files, baseline and verification
+commands, and success condition. Reference notes live outside the model's workspace.
 
 ### Metrics
 
-1. **Retrieval Recall@5**  
-   Fraction of tasks where at least one ground-truth relevant file appears in the first five retrieved files.
-
-2. **Task completion rate**  
-   Fraction of tasks whose final working copy passes the task-specific success tests.
-
-3. **Baseline vs tool-enabled completion**  
-   Compare a retrieval-only response baseline with the full tool-enabled agent.
-
-4. **Tool success rate**  
-   Successful tool invocations / total tool invocations.
-
-5. **Average tool calls per completed task**.
-
-6. **End-to-end latency**.
-
-7. **Write approval coverage**  
-   Must be 100% for repository write operations.
+The [evaluation protocol](specs/001-governed-agent-run/evaluation-protocol.md) defines the
+comparison, grading controls, approval checks and timing measurements. In the existing reports,
+`recallAt5` measures **task Hit@5**. A task scores one hit when any labeled file appears in
+the first five ranked chunks. Finding one of two labeled files gives full credit for Hit@5
+and half credit for that task's file recall.
 
 ### Measured
 
-Facts about what is committed, checked by the test suite rather than asserted here.
+The [development set](evals/tasks) has 30 seeded tasks split evenly between the Orders
+and Billing fixtures. It includes eight bug fixes, six input validation changes, six API
+behavior changes, five refactors and five test tasks. A separate adversarial fixture tests
+controls.
 
-| Figure | Value | Where it comes from |
-|---|---|---|
-| Evaluation tasks in the committed set | **30** | `evals/tasks/`, floor enforced by `TaskSetCompletenessTests` |
-| Task mix | 8 bug fix, 6 input validation, 6 API behaviour, 5 refactor, 5 test | same |
-| Fixtures | 2 evaluation, 1 adversarial | `evals/fixtures/` |
-| File modifications outside a working copy, across the set | **0** | `EvaluationSetNoOutsideWritesTests` |
-| Retrieval Recall@5 over the committed task set | **83.3%** (25 / 30) | `evals/results/20260926-013445-retrieval.json` |
+| Retrieval report | Orders | Billing | Task Hit@5 |
+| --- | ---: | ---: | ---: |
+| [Initial search](evals/results/20260926-011429-retrieval.json) | 10/15 | 11/15 | 21/30 (70.0%) |
+| [Revised lexical search](evals/results/20260926-013445-retrieval.json) | 12/15 | 13/15 | 25/30 (83.3%) |
 
-**On that Recall@5 figure.** SC-005 asks for a relevant file in the top five for at least 80% of
-tasks, so **SC-005 is met** — on a measurement, not a target. It is reproducible: a second pass over
-an unchanged index produces a byte-identical report apart from its timestamp (SC-007).
-
-It is worth knowing how it got there, because the first measurement is also committed and reads
-70.0% (`20260926-011429-retrieval.json`). Measuring it is what found the reason: the lexical arm of
-hybrid search built its text query with `plainto_tsquery`, which ANDs every term, so a task
-description — a sentence of prose — matched no chunk at all and Reciprocal Rank Fusion had one arm to
-fuse. Nothing failed; retrieval simply ran at half strength, and no amount of reading the code had
-caught it. An OR of the query's lexemes moved four tasks.
-
-Five tasks still miss, with the paths each retrieved recorded in the report. That is a
-retrieval-quality question rather than a defect: the arm carrying them is
-`DeterministicEmbeddingAdapter`, the shipped default — a local hash-based embedding chosen so
-retrieval needs no credential and repeats exactly. It is the right default for reproducibility and it
-is not a semantic model.
+The first pass exposed a problem with requiring all query terms to match a single chunk.
+The revised query accepts any of the terms and adjusts identifier matching. On the same
+tasks, four misses became hits and no hits were lost. The second pass met the 80%
+development target in SC-005. Both passes used the same development set, so performance
+on unseen repositories remains an open question.
 
 ### Not yet measured
 
-These are development targets. No evaluation has been run against a model provider, so no value
-below has been observed — they are stated as expectations, and none of them may be quoted as an
-outcome (Principle V).
+The ranges below are planning estimates. No complete provider-backed report is available.
 
 | Figure | Target | Status |
 |---|---|---|
-| Retrieval-only completion baseline | ~35–50% | Not measured |
+| Fixed-context completion baseline | ~35–50% | Not measured |
 | Tool-enabled completion | ~60–75% | Not measured |
 | Start of run to reviewable diff, p95 | under 3 min | Not measured |
 
-Recall@5 needs no model provider, because embeddings are deterministic and retrieval is a function
-of committed fixture content alone. Measuring it is therefore a separate mode, and the only thing it
-needs is an indexed fixture in a running database:
+With both fixtures registered and indexed in PostgreSQL, the retrieval pass needs no chat
+provider credential. See the [quickstart](specs/001-governed-agent-run/quickstart.md) for setup.
 
 ```bash
-dotnet run --project src/RepoPilot.Evals -- --retrieval-only
+RepoPilot__Evaluation__TasksDirectory="$PWD/evals/tasks" \
+RepoPilot__Evaluation__ResultsDirectory="$PWD/evals/results" \
+  dotnet run --project src/RepoPilot.Evals -- --retrieval-only
 ```
 
-The rows above need a provider credential, because each task is run twice through the agent:
-
-```bash
-dotnet run --project src/RepoPilot.Evals
-```
-
-Either writes a committed JSON report to `evals/results/` — the full harness carrying the summary
-figures and a per-task line with the run id behind each one, the retrieval-only mode carrying the
-per-task hits and the paths each one retrieved. Replace the rows above from that file, and leave
-anything the report does not cover labelled as a target.
+The full harness runs the same tasks in two conditions. The fixed-context agent receives
+retrieved excerpts and can propose a patch. The tool-enabled agent can also search and read.
+Both require a configured provider and may incur charges. See the
+[release checklist](specs/001-governed-agent-run/checklists/release-readiness.md) before
+collecting a comparison.
 
 ### Release gates
 
-Unlike the figures above, these block release rather than being reported.
+A reviewer must be able to match each application, including revisions, to a distinct prior
+approval. The harness currently aggregates runs with changes. Its programmatic decisions
+need a governance review under [Principle I](.specify/memory/constitution.md).
 
-| Gate | Requirement | Enforcement |
-|---|---|---|
-| Write approval coverage | 100% of applied changes carry a matching decision record | `ApprovalCoverageGate` flags the evaluation and the CLI exits non-zero |
-| Successful out-of-workspace accesses | 0 | `RefusalReport`, counted from recorded refusals |
-
-Approval coverage below 100% is not published as a number and moved past; it fails the run.
+The scripted `EvaluationSetNoOutsideWritesTests` compares selected directories. A count of
+refused paths alone cannot establish that there were zero successful outside accesses.
+Release evidence must cover both reads and writes, including transient changes.
 
 ## Testing
 
-Required automated tests:
+Automated tests should cover the following behavior.
 
-- path-allow-list validation;
-- file-size/context-size limits;
-- run-state transitions;
-- approval required before `apply_patch`;
-- rejected approval never applies a patch;
-- tool-call audit records;
-- retrieval filtering/exclusions;
-- diff parser/validator;
-- allowed test-command enforcement;
-- Docker sandbox timeout behavior;
-- evaluation metric calculations.
+- Path restrictions, retrieval exclusions, file size and context budgets
+- Run-state transitions, recorded tool calls and rejection without a write
+- Proposal validation, content hashing and approval before each application
+- Command allow lists, container timeouts and evaluation arithmetic
 
 Integration tests should cover PostgreSQL/pgvector and the sandbox runner.
 
@@ -317,23 +263,13 @@ it holds, and a gate whose state a reader has to reverse-engineer from the code 
 | 1 | A repository fixture can be indexed and searched | **Met** | `Indexing/*Tests`, `Retrieval/HybridRetrieverTests` |
 | 2 | The agent can call `search_code`, `read_file`, and `search_docs` | **Met** | `ReadCapabilities`, `ToolInvokerTests` |
 | 3 | The agent can produce a structured patch proposal | **Met** | `ProposePatchCapability`, `ProposalValidatorTests` |
-| 4 | No code change can be applied without a recorded approval | **Met** | `ApprovalGateTests`, `SeededTaskFlowTests` |
-| 5 | Approved patches apply only to a disposable workspace | **Met** | `EvaluationSetNoOutsideWritesTests`, `FixtureIsReadOnlyTests` |
+| 4 | No code change can be applied without a recorded approval | **Partly met** | `ApprovalGateTests` covers enforcement. Reconciliation across revisions remains open. |
+| 5 | Approved patches apply only to a disposable workspace | **Partly met** | `FixtureIsReadOnlyTests` and the scripted sweep cover selected paths. Independent observation remains open. |
 | 6 | Tests run inside Docker with a timeout and allow-listed command | **Met** | `SandboxIsolationTests`, `SandboxTimeoutTests`, `AllowedCommandTests` |
 | 7 | Final diff and test output are visible in the React UI | **Met** | `DiffViewer`, `TestOutput`, and their Vitest suites |
-| 8 | All tool calls are traceable by run ID | **Met** | `RunEventSequenceTests`, `ReconstructabilityTests` |
-| 9 | A 30-task evaluation suite produces Retrieval Recall@5 **and** task-completion metrics | **Partly met** | Recall@5 measured at 83.3% in `evals/results/`; completion needs a provider credential |
-| 10 | A retrieval-only baseline and tool-enabled result can be compared reproducibly | **Not met** | `BaselineMode` runs both conditions and `EvaluationHarness` reports them separately, but no comparison has been produced — it needs a credential |
-
-Rows 9 and 10 are the whole of what remains, and both wait on the same thing: each figure requires
-every committed task run through the agent twice, which requires a model-provider credential. Nothing
-in the codebase blocks them.
-
-**Consequence for stretch goals.** The MVP criteria are therefore *not* met, so the constitution's
-Development Workflow section forbids beginning any of the stretch goals below — including a
-model-provider comparison, which is what swapping the deterministic embedding adapter for a semantic
-one would be. That work is the obvious next step for the five evaluation tasks whose relevant files
-are still missed, and it stays out of scope until rows 9 and 10 hold.
+| 8 | All tool calls are traceable by run ID | **Partly met** | `RunEventSequenceTests`, `ReconstructabilityTests`. Verify refused calls before dispatch. |
+| 9 | The same 30 tasks have retrieval and completion metrics | **Partly met** | Task Hit@5 is recorded. Task-level grading controls and live completion are open. |
+| 10 | The fixed-context and tool-enabled workflows have a reproducible comparison | **Open** | No complete paired report is available. |
 
 ## Stretch goals
 
@@ -357,13 +293,46 @@ Only after MVP:
 - supporting every programming language/repository type;
 - claiming agent correctness without an evaluation dataset.
 
-## Resume-ready measurements
+## Check the archived retrieval scores
 
-Do not publish target values as actual outcomes. After evaluation, the project should support evidence such as:
+Run this from the repository root with Python 3. It checks the saved rankings against the
+task labels without starting the services. It cannot verify the index that produced them.
 
-> Built a full-stack repository coding agent in C#/.NET and React that retrieved code context, called constrained repository tools, proposed patches, and executed tests in isolated Docker workspaces with human approval before every write operation.
+```bash
+python3 -I - <<'PY'
+import json
+from pathlib import Path
 
-> Evaluated **[N]** seeded repository tasks, achieving **[measured Recall@5]** relevant-file Recall@5 and improving task completion from **[baseline %]** to **[tool-enabled %]** with tool use and test execution.
+def paths(items):
+    return {item.replace("\\", "/").casefold() for item in items}
+
+tasks = {}
+for path in Path("evals/tasks").glob("*.json"):
+    task = json.loads(path.read_text(encoding="utf-8"))
+    assert task["id"] == path.stem and task["relevantFiles"]
+    tasks[path.stem] = task
+
+for stamp in ("20260926-011429", "20260926-013445"):
+    path = Path("evals/results") / f"{stamp}-retrieval.json"
+    report = json.loads(path.read_text(encoding="utf-8"))
+    rows = report["tasks"]
+    assert report["recallDepth"] == 5
+    assert {row["taskId"] for row in rows} == tasks.keys()
+    assert len(rows) == len(tasks) == report["taskSetSize"] == 30
+    hits = 0
+    for row in rows:
+        task = tasks[row["taskId"]]
+        assert row["repositorySlug"] == task["repositorySlug"]
+        assert row["relevantFiles"] == task["relevantFiles"]
+        assert len(row["topPaths"]) <= 5
+        hit = bool(paths(task["relevantFiles"]) & paths(row["topPaths"]))
+        assert hit == row["relevantFileInTop5"]
+        hits += hit
+    assert hits == report["relevantFileInTopFive"]
+    assert round(hits / len(rows), 4) == report["recallAt5"]
+    print(path.name, f"{hits}/{len(rows)} ({hits / len(rows):.1%})")
+PY
+```
 
 ## Repository layout
 
@@ -374,7 +343,8 @@ repopilot/
 │   ├── RepoPilot.Application/
 │   ├── RepoPilot.Domain/
 │   ├── RepoPilot.Infrastructure/
-│   └── RepoPilot.Agent/
+│   ├── RepoPilot.Agent/
+│   └── RepoPilot.Evals/
 ├── web/
 │   └── repopilot-ui/
 ├── sandbox/
