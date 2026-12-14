@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 375" role="img" aria-labelledby="title desc">
+<title id="title">Retrieval on two synthetic C# repositories</title>
+<desc id="desc">25 hits in 30 tasks. Mean file recall 75.0%.</desc>
+<rect width="800" height="375" fill="#ffffff"/>
+<g fill="#152f42" font-family="system-ui,sans-serif" font-size="16">
+<text x="30" y="39" font-size="23" font-weight="bold">Retrieval on two synthetic C# repositories</text>
+<rect x="30" y="62" width="14" height="14" fill="#135c90"/>
+<text x="53" y="75">Task Hit@5</text>
+<rect x="185" y="62" width="14" height="14" fill="#08796c"/>
+<text x="208" y="75">Mean file recall@5</text>
+<g font-size="13" fill="#476075">
+<text x="150" y="114">0%</text><text x="378" y="114" text-anchor="middle">50%</text>
+<text x="606" y="114" text-anchor="end">100%</text>
+</g>
+<text x="30" y="150" font-weight="bold">Orders</text>
+<rect x="150" y="128" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="128" width="364.80" height="15" fill="#135c90"/>
+<text x="622" y="141">12/15 (80.0%)</text>
+<rect x="150" y="150" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="150" width="334.40" height="15" fill="#08796c"/>
+<text x="622" y="163">73.3%</text>
+<text x="30" y="226" font-weight="bold">Billing</text>
+<rect x="150" y="204" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="204" width="395.20" height="15" fill="#135c90"/>
+<text x="622" y="217">13/15 (86.7%)</text>
+<rect x="150" y="226" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="226" width="349.60" height="15" fill="#08796c"/>
+<text x="622" y="239">76.7%</text>
+<text x="30" y="302" font-weight="bold">All tasks</text>
+<rect x="150" y="280" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="280" width="380.00" height="15" fill="#135c90"/>
+<text x="622" y="293">25/30 (83.3%)</text>
+<rect x="150" y="302" width="456" height="15" fill="#e7edf2"/>
+<rect x="150" y="302" width="342.00" height="15" fill="#08796c"/>
+<text x="622" y="315">75.0%</text>
+<text x="30" y="354" font-size="14">Five chunks per query, deduplicated by path after ranking. No model calls.</text>
+</g></svg>
