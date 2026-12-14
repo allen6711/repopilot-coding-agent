@@ -3,6 +3,7 @@
 import copy
 import unittest
 
+from baselines import counts
 from verify_results import score
 
 
@@ -14,6 +15,13 @@ class RetrievalScoreTests(unittest.TestCase):
             "tasks": [{"taskId": "a", "repositorySlug": "api", "relevantFiles": ["src/A", "src/B"],
                        "relevantFileInTop5": True, "topPaths": ["src\\a"]}],
         }
+
+    def test_runner_failures_cannot_substitute_for_a_failed_assertion(self):
+        line = "Failed:  1, Passed:  2, Skipped:  0, Total:  3,"
+        self.assertEqual(counts(line, 1)["failed"], 1)
+        for output, code in [(line, 0), (line, 125), ("", 1), (line + line, 1), (line.replace("1", "0"), 0)]:
+            with self.subTest(output=output, code=code), self.assertRaises(ValueError):
+                counts(output, code)
 
     def test_only_one_of_two_labels_found(self):
         self.assertEqual(score(self.report, self.tasks), {"hits": 1, "n": 1, "fileRecall": 0.5})

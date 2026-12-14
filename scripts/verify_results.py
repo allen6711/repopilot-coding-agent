@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import statistics
 
@@ -123,6 +124,33 @@ def figure(result):
 """
 
 
+def unchanged_controls(tasks):
+    recorded = load(RESULTS / "20261214-unchanged.json")
+    check(recorded["inputsSha256"] == load(RUNS / "snapshot/manifest.json")["inputsSha256"],
+          "The control and retrieval populations differ")
+    rows = recorded["rows"]
+    check([r["taskId"] for r in rows] == sorted(tasks), "Missing baseline command")
+    for row in rows:
+        task = tasks[row["taskId"]]
+        check(row["command"] == task["baselineTestCommand"] == task["successTestCommand"],
+              "A control used a different command")
+        check(row["skipped"] == 0 and row["total"] > 0 and
+              row["total"] == row["passed"] + row["failed"], "Incomplete test summary")
+        rule = task["successCondition"]
+        summary = f"Failed:  {row['failed']}, Passed:  {row['passed']}, Skipped:  {row['skipped']},"
+        if rule["type"] == "tests_pass_and_baseline_failed":
+            check(row["failed"] > 0, "Expected at least one failing test before the change")
+            accepted = False
+        elif rule["type"] == "output_matches":
+            accepted = row["failed"] == 0 and bool(re.search(rule["pattern"], summary))
+        else:
+            check(rule["type"] == "tests_pass", "Unknown control rule")
+            accepted = row["failed"] == 0
+        check(accepted is row["conditionMetUnchanged"], "Unexpected result on the unchanged fixture")
+    print("Unchanged controls", len(rows), "commands,", sum(r["total"] for r in rows), "test executions,",
+          sum(r["conditionMetUnchanged"] for r in rows), "conditions already satisfied")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-figure", action="store_true")
@@ -136,6 +164,7 @@ def main():
     for name in NAMES:
         result = verify_run(RUNS / name, tasks, strict=name != "original")
         print(name, result)
+    unchanged_controls(tasks)
     expected = load(RUNS / "snapshot/retrieval.json")["tasks"]
     check(load(RUNS / "ordered/retrieval.json")["tasks"] == expected, "SQL optimization changed ranks")
     if args.compare:

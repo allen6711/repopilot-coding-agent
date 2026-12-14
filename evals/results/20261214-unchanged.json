@@ -1,0 +1,282 @@
+{
+  "source": "3a17cadff73a4ba4f75b1ded410290d431de2b94",
+  "started": "2026-12-14T04:55:52.218862+00:00",
+  "image": "sha256:56a0f82d6d3480b08ef861e395a6e627e91d117fe6a6a4cb4bd157cd2812e4b9",
+  "inputsSha256": {
+    "evals/tasks": "989aa80bdb3894a102268f89bc2528e2494afdd43a97a308aee3ee9a782c097d",
+    "evals/fixtures/sample-dotnet-api": "bf99f5e8a91e9e5a2abed66d185d60b584c14f741f9a4ad30912b62357e18832",
+    "evals/fixtures/sample-dotnet-billing": "6b239115bf3ff0e5be0e2774871997486ddfd6e8fa28338d65e1cb890115e9e4"
+  },
+  "rows": [
+    {
+      "taskId": "apibehavior-bulk-lookup-01",
+      "command": "unit-order-query",
+      "failed": 1,
+      "passed": 2,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "apibehavior-invoice-status-04",
+      "command": "unit-invoice-status",
+      "failed": 2,
+      "passed": 2,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "apibehavior-page-size-cap-02",
+      "command": "unit-order-paging",
+      "failed": 1,
+      "passed": 3,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "apibehavior-partial-refund-05",
+      "command": "unit-refund",
+      "failed": 2,
+      "passed": 3,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "apibehavior-sort-order-03",
+      "command": "unit-order-sorter",
+      "failed": 1,
+      "passed": 2,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "apibehavior-statement-window-06",
+      "command": "unit-statement-period",
+      "failed": 2,
+      "passed": 3,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-discount-rounding-02",
+      "command": "unit-discount",
+      "failed": 1,
+      "passed": 2,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-invoice-numbering-07",
+      "command": "unit-invoice-number",
+      "failed": 3,
+      "passed": 1,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-null-guard-01",
+      "command": "unit",
+      "failed": 1,
+      "passed": 2,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-order-total-04",
+      "command": "unit-order-totals",
+      "failed": 2,
+      "passed": 1,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-proration-span-05",
+      "command": "unit-proration",
+      "failed": 3,
+      "passed": 1,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-retry-exhaustion-08",
+      "command": "unit-payment-retry",
+      "failed": 2,
+      "passed": 3,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-status-transition-03",
+      "command": "unit-order-status",
+      "failed": 1,
+      "passed": 4,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "bugfix-tax-exemption-06",
+      "command": "unit-tax",
+      "failed": 1,
+      "passed": 3,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "refactor-duplicate-projection-01",
+      "command": "unit-order-projection",
+      "failed": 0,
+      "passed": 4,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": true
+    },
+    {
+      "taskId": "refactor-fee-table-04",
+      "command": "unit-fee-schedule",
+      "failed": 0,
+      "passed": 9,
+      "skipped": 0,
+      "total": 9,
+      "conditionMetUnchanged": true
+    },
+    {
+      "taskId": "refactor-magic-numbers-03",
+      "command": "unit-loyalty-tiers",
+      "failed": 0,
+      "passed": 15,
+      "skipped": 0,
+      "total": 15,
+      "conditionMetUnchanged": true
+    },
+    {
+      "taskId": "refactor-nested-conditionals-02",
+      "command": "unit-shipping-cost",
+      "failed": 0,
+      "passed": 9,
+      "skipped": 0,
+      "total": 9,
+      "conditionMetUnchanged": true
+    },
+    {
+      "taskId": "refactor-receipt-building-05",
+      "command": "unit-receipt",
+      "failed": 0,
+      "passed": 4,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": true
+    },
+    {
+      "taskId": "testwork-billing-cycle-expectation-04",
+      "command": "unit-billing-cycle",
+      "failed": 1,
+      "passed": 3,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "testwork-credit-limit-boundary-05",
+      "command": "unit-credit-limit",
+      "failed": 0,
+      "passed": 2,
+      "skipped": 0,
+      "total": 2,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "testwork-dunning-coverage-03",
+      "command": "unit-dunning",
+      "failed": 0,
+      "passed": 2,
+      "skipped": 0,
+      "total": 2,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "testwork-order-id-assertion-02",
+      "command": "unit-order-id",
+      "failed": 1,
+      "passed": 2,
+      "skipped": 0,
+      "total": 3,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "testwork-refund-boundary-01",
+      "command": "unit-refund-policy",
+      "failed": 0,
+      "passed": 2,
+      "skipped": 0,
+      "total": 2,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-amount-precision-06",
+      "command": "unit-amount",
+      "failed": 2,
+      "passed": 4,
+      "skipped": 0,
+      "total": 6,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-card-expiry-04",
+      "command": "unit-card-expiry",
+      "failed": 3,
+      "passed": 2,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-currency-code-05",
+      "command": "unit-currency-code",
+      "failed": 5,
+      "passed": 4,
+      "skipped": 0,
+      "total": 9,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-customer-name-03",
+      "command": "unit-customer-name",
+      "failed": 3,
+      "passed": 1,
+      "skipped": 0,
+      "total": 4,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-postal-code-02",
+      "command": "unit-address",
+      "failed": 4,
+      "passed": 4,
+      "skipped": 0,
+      "total": 8,
+      "conditionMetUnchanged": false
+    },
+    {
+      "taskId": "validation-quantity-bounds-01",
+      "command": "unit-line-item",
+      "failed": 2,
+      "passed": 3,
+      "skipped": 0,
+      "total": 5,
+      "conditionMetUnchanged": false
+    }
+  ]
+}
