@@ -6,7 +6,7 @@ selects the material available for public review and owns decisions about accept
 licensing and release. There is no claim of a team study or external evaluation.
 
 The commit and pull request history records development assistance. Claude and Codex have
-assisted with implementation, tests and documentation. The retrieval replay, negative controls
+assisted with implementation, tests and documentation. The retrieval replay, control edits, grading rules
 and associated analysis in this revision were developed and run with Codex assistance.
 Scripted chat responses test the control flow. They supply no evidence of a live model's
 task-solving ability. Review the [recorded inputs and outputs](../evals/results) separately
@@ -25,6 +25,7 @@ a public report.
 | Component | Use and version source |
 | --- | --- |
 | .NET, ASP.NET Core, EF Core, Anthropic SDK, Npgsql, Pgvector, DiffPlex, Docker.DotNet and OpenTelemetry | See [infrastructure](../src/RepoPilot.Infrastructure/RepoPilot.Infrastructure.csproj), [API](../src/RepoPilot.Api/RepoPilot.Api.csproj) and the other project files in [src](../src). |
+| Roslyn (`Microsoft.CodeAnalysis.CSharp` 5.0.0) | The [evaluator](../src/RepoPilot.Evals/RepoPilot.Evals.csproj) parses fixture changes for the [grading checks](grading.md). |
 | xUnit, Testcontainers and the .NET test SDK | [Integration test project](../tests/integration/RepoPilot.IntegrationTests/RepoPilot.IntegrationTests.csproj) and [sandbox warmup](../sandbox/nuget-warmup/warmup.csproj) |
 | React, TanStack Query, TypeScript, Vite, Vitest, Testing Library and openapi-typescript | [Package manifest](../web/repopilot-ui/package.json) and [locked dependency tree](../web/repopilot-ui/pnpm-lock.yaml) |
 | PostgreSQL, pgvector, pg_trgm and OpenTelemetry Collector | [Development services](../docker-compose.yml) and [measured environment](../evals/results/20261214-retrieval/snapshot/manifest.json) |

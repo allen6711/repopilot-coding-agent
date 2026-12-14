@@ -8,8 +8,8 @@ after the copy is gone.
 **Research question.** Does giving an agent control over repository search help it solve more
 tasks than supplying one fixed set of excerpts? Both conditions can propose patches. The
 [protocol](specs/001-governed-agent-run/evaluation-protocol.md) defines the paired comparison.
-The current public evidence covers retrieval and scripted execution. Live model completion and
-time to first reviewable diff remain unmeasured.
+The current public evidence covers retrieval, grading controls and scripted execution.
+Live model completion and time to first reviewable diff remain unmeasured.
 
 [Architecture](docs/architecture.md) · [Run locally](specs/001-governed-agent-run/quickstart.md) ·
 [Benchmark](docs/retrieval.md) · [Acceptance matrix](specs/001-governed-agent-run/checklists/acceptance.md) ·
@@ -30,6 +30,10 @@ The [task rows](evals/results/20261214-retrieval/snapshot/retrieval.json) and
 [8038c60](https://github.com/allen6711/repopilot-coding-agent/commit/8038c60).
 All 30 ordered path lists matched on five warm passes and after rebuilding the index.
 The [analysis](docs/retrieval.md) includes earlier results, query timings and the five misses.
+
+The [grader experiment](docs/grading.md) ran 105 Docker commands. Across the same 30 tasks,
+the grader rejected every unchanged and irrelevant edit and accepted each reference edit.
+Those edits were supplied to test the grading rules. Live task completion remains unmeasured.
 
 ## Reproduce retrieval
 
@@ -129,16 +133,15 @@ The MVP is still open. Each row identifies the evidence available for review.
 | 6 | Tests run inside Docker with a timeout and allow-listed command | **Met** | `SandboxIsolationTests`, `SandboxTimeoutTests`, `AllowedCommandTests` |
 | 7 | Final diff and test output are visible in the React UI | **Met** | `DiffViewer`, `TestOutput`, and their Vitest suites |
 | 8 | All tool calls are traceable by run ID | **Partly met** | `RunEventSequenceTests`, `ReconstructabilityTests`. Verify refused calls before dispatch. |
-| 9 | The same 30 tasks have retrieval and completion metrics | **Partly met** | Task Hit@5 is recorded. Task-level grading controls and live completion are open. |
+| 9 | The same 30 tasks have retrieval and completion metrics | **Partly met** | Task Hit@5 and [grading controls](docs/grading.md) are recorded. Live completion is open. |
 | 10 | The fixed-context and tool-enabled workflows have a reproducible comparison | **Open** | No complete paired report is available. |
 
 ## Limitations and future work
 
-All five refactoring rules passed on the [unchanged fixtures](evals/results/20261214-unchanged.json).
-Three test-writing rules check counts and can miss irrelevant tests. Independent
-grading controls, a held-out task set and a complete paired live run are needed to estimate
-task completion. Refusal events alone cannot establish how many accesses succeeded outside
-a workspace. The [release checklist](specs/001-governed-agent-run/checklists/release-readiness.md)
+The grader accepts a single labeled C# file per task. Structural checks can reject equivalent
+solutions, and a small test suite can miss regressions. Independent review, held-out tasks and a
+complete paired live run are needed to assess model performance. Refusal events alone cannot
+establish how many accesses succeeded outside a workspace. The [release checklist](specs/001-governed-agent-run/checklists/release-readiness.md)
 keeps these questions separate from passing CI.
 
 ## Explicit non-goals

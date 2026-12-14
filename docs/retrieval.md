@@ -108,11 +108,9 @@ tests of RepoPilot itself.
 | Pass the existing suite | 5 | All five refactor suites passed without any refactoring. |
 | Match the test count in runner output | 3 | All three commands passed, but the count was insufficient. |
 
-A count does not establish that the tests exercise the requested behavior. A passing suite can leave
-the original implementation untouched. Require structural checks for
-refactors and mutation or behavioral controls for new tests before interpreting command
-outcomes as completed tasks. A zero-change input is a grading control, separate from the
-fixed-context model condition.
+The [second control experiment](grading.md) checks the requested structure and tests
+whether new cases detect specific boundary errors. Both experiments exercise the grading
+rules. The fixed-context condition requires a separate model run.
 
 To repeat the control on a Unix host, start Docker, build the fixture image and use a new
 destination. Each copy has networking disabled, a read-only root filesystem, a temporary

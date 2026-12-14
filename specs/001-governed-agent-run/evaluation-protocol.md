@@ -87,7 +87,7 @@ solution in separate copies for every task. The first two must fail the task cri
 solution must pass. If a control disagrees, repair and version the grader before measuring.
 Never change the criterion for one condition after observing its patch.
 
-| Current task rule | Additional evidence required for completion |
+| Original task rule | Additional evidence required for completion |
 | --- | --- |
 | 22 require a failing baseline and passing verification | Establish the intended assertion failed before the change. Require the relevant tests to run and pass afterward. Exclude setup errors from the baseline failure signal. |
 | 5 refactors require passing tests | Preserve behavior and check the requested structural property. For the loyalty-tier task, verify all affected methods use one shared definition of the thresholds. |
@@ -95,8 +95,9 @@ Never change the criterion for one condition after observing its patch.
 
 Score completion only after an authorized change, successful verification and a passing
 task-specific check. Preserve independent checks outside the writable copy. Reject changes
-that weaken the grader. Report the current harness's command outcomes separately until these
-controls exist.
+that weaken the grader. The [fixture-v2 controls](../../docs/grading.md) cover the 30
+development tasks. Each solution changes one labeled C# file. Review the reference edits
+and the scope restrictions independently before treating a pass as a semantic completion.
 
 For the primary pass, keep exactly one row per task and condition. A wrong patch, exhausted
 revisions, no change or a candidate that exceeds the test deadline scores zero. A provider
@@ -111,7 +112,10 @@ fixed-only, tool-only and neither. The difference in percentage points is
 tool-only wins, one fixed-only win and one tie yield +25 points. Show the paired counts per
 fixture as well as overall. Treat one pass as descriptive. Report the range across any planned
 repetitions without counting repeated tasks as independent observations. Retain null and
-negative differences. SC-006 requires a complete comparison regardless of direction.
+negative differences. The report groups pairs by task ID and fixture, requires distinct run
+IDs and includes both success rates and the signed difference in percentage points. A report
+with inconsistent or missing pairs suppresses completion estimates. The CLI returns 3 for an
+incomplete comparison or 2 if approval coverage is flagged. SC-006 requires a complete comparison regardless of direction.
 
 ## Verify approvals and confinement
 
