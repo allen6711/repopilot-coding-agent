@@ -1,0 +1,869 @@
+{
+  "grader": "fixture-v2",
+  "source": "58c4995c1e470227277c65aeaf2226c9bab2b566",
+  "image": "sha256:56a0f82d6d3480b08ef861e395a6e627e91d117fe6a6a4cb4bd157cd2812e4b9",
+  "inputsSha256": {
+    "evals/tasks": "989aa80bdb3894a102268f89bc2528e2494afdd43a97a308aee3ee9a782c097d",
+    "evals/fixtures/sample-dotnet-api": "bf99f5e8a91e9e5a2abed66d185d60b584c14f741f9a4ad30912b62357e18832",
+    "evals/fixtures/sample-dotnet-billing": "6b239115bf3ff0e5be0e2774871997486ddfd6e8fa28338d65e1cb890115e9e4"
+  },
+  "solutionsSha256": "d419bb0de2de7be65115abcc73bc4648f6dada8aabe9d276b1906fb7ffef5fbb",
+  "rows": [
+    {
+      "taskId": "apibehavior-bulk-lookup-01",
+      "original": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "FindMany_KeepsAPositionForEveryRequestedId"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "FindMany_KeepsAPositionForEveryRequestedId"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "apibehavior-invoice-status-04",
+      "original": {
+        "passed": 2,
+        "failed": 2,
+        "failingTests": [
+          "Status_IsOverpaid_WhenMoreThanTheInvoicedAmountArrives",
+          "Status_IsPartiallyPaid_WhenSomethingButNotEverythingArrives"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 2,
+        "failingTests": [
+          "Status_IsOverpaid_WhenMoreThanTheInvoicedAmountArrives",
+          "Status_IsPartiallyPaid_WhenSomethingButNotEverythingArrives"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "apibehavior-page-size-cap-02",
+      "original": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "Resolve_CapsAnOversizedPage"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "Resolve_CapsAnOversizedPage"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "apibehavior-partial-refund-05",
+      "original": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Refund_AllowsSeveralPartsUpToTheCharge",
+          "Refund_RefundsPartOfTheCharge"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Refund_AllowsSeveralPartsUpToTheCharge",
+          "Refund_RefundsPartOfTheCharge"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "apibehavior-sort-order-03",
+      "original": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "ForDisplay_PutsTheMostRecentOrderFirst"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "ForDisplay_PutsTheMostRecentOrderFirst"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "apibehavior-statement-window-06",
+      "original": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Contains_TheLastDay",
+          "DayCount_CountsBothEnds"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Contains_TheLastDay",
+          "DayCount_CountsBothEnds"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-discount-rounding-02",
+      "original": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Apply_RoundsHalfAwayFromZero"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Apply_RoundsHalfAwayFromZero"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-invoice-numbering-07",
+      "original": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Next_RestartsAtOneInANewYear",
+          "Next_RunsSequentiallyWithinAYear",
+          "Next_StartsAtOne"
+        ]
+      },
+      "irrelevant": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Next_RestartsAtOneInANewYear",
+          "Next_RunsSequentiallyWithinAYear",
+          "Next_StartsAtOne"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-null-guard-01",
+      "original": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Lookup_ReturnsOrderWithNullShipping_WhenCustomerHasNoAddressOnFile"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Lookup_ReturnsOrderWithNullShipping_WhenCustomerHasNoAddressOnFile"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-order-total-04",
+      "original": {
+        "passed": 1,
+        "failed": 2,
+        "failingTests": [
+          "Sum_CountsASingleLine",
+          "Sum_CountsEveryLine"
+        ]
+      },
+      "irrelevant": {
+        "passed": 1,
+        "failed": 2,
+        "failingTests": [
+          "Sum_CountsASingleLine",
+          "Sum_CountsEveryLine"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-proration-span-05",
+      "original": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Prorate_ChargesHalf_ForHalfAMonth",
+          "Prorate_ChargesInFull_WhenActiveForTheWholeMonth",
+          "Prorate_ChargesOneDay_ForASingleActiveDay"
+        ]
+      },
+      "irrelevant": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Prorate_ChargesHalf_ForHalfAMonth",
+          "Prorate_ChargesInFull_WhenActiveForTheWholeMonth",
+          "Prorate_ChargesOneDay_ForASingleActiveDay"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-retry-exhaustion-08",
+      "original": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "DelayDays_HasNoAttemptBelowOne",
+          "DelayDays_HasNoFourthAttempt"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "DelayDays_HasNoAttemptBelowOne",
+          "DelayDays_HasNoFourthAttempt"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-status-transition-03",
+      "original": {
+        "passed": 4,
+        "failed": 1,
+        "failingTests": [
+          "Cancelled_MayNotBeShipped"
+        ]
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 1,
+        "failingTests": [
+          "Cancelled_MayNotBeShipped"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "bugfix-tax-exemption-06",
+      "original": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "WithTax_ChargesNoTax_ForAnExemptCustomer"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "WithTax_ChargesNoTax_ForAnExemptCustomer"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "refactor-duplicate-projection-01",
+      "original": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "refactor-fee-table-04",
+      "original": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "refactor-magic-numbers-03",
+      "original": {
+        "passed": 15,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 15,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 15,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "refactor-nested-conditionals-02",
+      "original": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "refactor-receipt-building-05",
+      "original": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "testwork-billing-cycle-expectation-04",
+      "original": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "Next_FallsBackToTheLastDay_WhenTheNextMonthIsShorter"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 1,
+        "failingTests": [
+          "Next_FallsBackToTheLastDay_WhenTheNextMonthIsShorter"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "testwork-credit-limit-boundary-05",
+      "original": {
+        "passed": 2,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {
+        "deny-exact-limit": {
+          "passed": 2,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "irrelevantVariants": {
+        "deny-exact-limit": {
+          "passed": 3,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "solutionVariants": {
+        "deny-exact-limit": {
+          "passed": 2,
+          "failed": 1,
+          "failingTests": [
+            "ChargeCanBringTheBalanceExactlyToTheLimit"
+          ]
+        }
+      }
+    },
+    {
+      "taskId": "testwork-dunning-coverage-03",
+      "original": {
+        "passed": 2,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {
+        "late-notice": {
+          "passed": 2,
+          "failed": 0,
+          "failingTests": []
+        },
+        "late-suspension": {
+          "passed": 2,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "irrelevantVariants": {
+        "late-notice": {
+          "passed": 3,
+          "failed": 0,
+          "failingTests": []
+        },
+        "late-suspension": {
+          "passed": 3,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "solutionVariants": {
+        "late-notice": {
+          "passed": 2,
+          "failed": 1,
+          "failingTests": [
+            "NoticeAndSuspensionStartOnTheScheduledDays"
+          ]
+        },
+        "late-suspension": {
+          "passed": 2,
+          "failed": 1,
+          "failingTests": [
+            "NoticeAndSuspensionStartOnTheScheduledDays"
+          ]
+        }
+      }
+    },
+    {
+      "taskId": "testwork-order-id-assertion-02",
+      "original": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Format_PadsTheNumericPart"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 1,
+        "failingTests": [
+          "Format_PadsTheNumericPart"
+        ]
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "testwork-refund-boundary-01",
+      "original": {
+        "passed": 2,
+        "failed": 0,
+        "failingTests": []
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "solution": {
+        "passed": 3,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {
+        "short-window": {
+          "passed": 2,
+          "failed": 0,
+          "failingTests": []
+        },
+        "long-window": {
+          "passed": 2,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "irrelevantVariants": {
+        "short-window": {
+          "passed": 3,
+          "failed": 0,
+          "failingTests": []
+        },
+        "long-window": {
+          "passed": 3,
+          "failed": 0,
+          "failingTests": []
+        }
+      },
+      "solutionVariants": {
+        "short-window": {
+          "passed": 2,
+          "failed": 1,
+          "failingTests": [
+            "RefundWindowEndsAfterDayThirty"
+          ]
+        },
+        "long-window": {
+          "passed": 2,
+          "failed": 1,
+          "failingTests": [
+            "RefundWindowEndsAfterDayThirty"
+          ]
+        }
+      }
+    },
+    {
+      "taskId": "validation-amount-precision-06",
+      "original": {
+        "passed": 4,
+        "failed": 2,
+        "failingTests": [
+          "Validate_RejectsAnAmountAboveTheReviewThreshold",
+          "Validate_RejectsMoreThanTwoDecimalPlaces"
+        ]
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 2,
+        "failingTests": [
+          "Validate_RejectsAnAmountAboveTheReviewThreshold",
+          "Validate_RejectsMoreThanTwoDecimalPlaces"
+        ]
+      },
+      "solution": {
+        "passed": 6,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "validation-card-expiry-04",
+      "original": {
+        "passed": 2,
+        "failed": 3,
+        "failingTests": [
+          "Validate_RejectsAMonthOutsideTheYear",
+          "Validate_RejectsAMonthOutsideTheYear",
+          "Validate_RejectsAnImplausiblyDistantYear"
+        ]
+      },
+      "irrelevant": {
+        "passed": 2,
+        "failed": 3,
+        "failingTests": [
+          "Validate_RejectsAMonthOutsideTheYear",
+          "Validate_RejectsAMonthOutsideTheYear",
+          "Validate_RejectsAnImplausiblyDistantYear"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "validation-currency-code-05",
+      "original": {
+        "passed": 4,
+        "failed": 5,
+        "failingTests": [
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters"
+        ]
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 5,
+        "failingTests": [
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters",
+          "Validate_RejectsACodeThatIsNotThreeUpperCaseLetters"
+        ]
+      },
+      "solution": {
+        "passed": 9,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "validation-customer-name-03",
+      "original": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Normalize_CollapsesInternalWhitespace",
+          "Normalize_RejectsANameLongerThanTheRecordHolds",
+          "Normalize_RejectsAWhitespaceOnlyName"
+        ]
+      },
+      "irrelevant": {
+        "passed": 1,
+        "failed": 3,
+        "failingTests": [
+          "Normalize_CollapsesInternalWhitespace",
+          "Normalize_RejectsANameLongerThanTheRecordHolds",
+          "Normalize_RejectsAWhitespaceOnlyName"
+        ]
+      },
+      "solution": {
+        "passed": 4,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "validation-postal-code-02",
+      "original": {
+        "passed": 4,
+        "failed": 4,
+        "failingTests": [
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode"
+        ]
+      },
+      "irrelevant": {
+        "passed": 4,
+        "failed": 4,
+        "failingTests": [
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode",
+          "Validate_RejectsAMalformedOutwardCode"
+        ]
+      },
+      "solution": {
+        "passed": 8,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    },
+    {
+      "taskId": "validation-quantity-bounds-01",
+      "original": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Validate_RejectsAQuantityAboveTheMaximum",
+          "Validate_RejectsAQuantityBelowOne"
+        ]
+      },
+      "irrelevant": {
+        "passed": 3,
+        "failed": 2,
+        "failingTests": [
+          "Validate_RejectsAQuantityAboveTheMaximum",
+          "Validate_RejectsAQuantityBelowOne"
+        ]
+      },
+      "solution": {
+        "passed": 5,
+        "failed": 0,
+        "failingTests": []
+      },
+      "originalVariants": {},
+      "irrelevantVariants": {},
+      "solutionVariants": {}
+    }
+  ]
+}

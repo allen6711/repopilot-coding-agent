@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s scripts
           python3 -B scripts/verify_results.py
+          python3 -B scripts/check_grading.py
 
       - name: Unit tests
         run: >-
@@ -50,6 +51,10 @@ jobs:
       # also the only check that sandbox/Dockerfile.dotnet still builds.
       - name: Build the sandbox fixture image
         run: docker build -f sandbox/Dockerfile.dotnet -t repopilot/fixture-dotnet:1 .
+
+      - name: Replay all grading controls in Docker
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 -B scripts/check_grading.py --no-restore --replay artifacts/controls
 
       - name: Integration tests
         run: >-
