@@ -95,6 +95,10 @@ public sealed class RetrievalReplayTests(PostgresFixture postgres)
 
         foreach (var rows in passes.Values)
         {
+            for (int i = 0; i < tasks.Count; i++)
+            {
+                Assert.Equal(passes["initial"][i].TopPaths, rows[i].TopPaths);
+            }
             Assert.Equal(passes["initial"].Select(row => row.RelevantFileInTop5),
                 rows.Select(row => row.RelevantFileInTop5));
         }

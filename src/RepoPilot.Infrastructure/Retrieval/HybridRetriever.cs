@@ -110,7 +110,8 @@ public sealed class HybridRetriever(
                 SELECT e."Id",
                        ROW_NUMBER() OVER (
                            ORDER BY ts_rank(e."ContentSearchVector", t.tsq) DESC,
-                                    similarity(e."Content", @query) DESC
+                                    similarity(e."Content", @query) DESC,
+                                    e."RelativePath" COLLATE "C", e."ChunkOrdinal"
                        ) AS rank
                 FROM index_entries e, terms t
                 WHERE e."RepositoryId" = @repositoryId
@@ -125,25 +126,28 @@ public sealed class HybridRetriever(
                         -- candidacy.
                         OR e."Content" ILIKE ANY (@identifierPatterns)
                       )
+                ORDER BY rank
                 LIMIT @depth
             ),
             semantic AS (
                 SELECT "Id",
-                       ROW_NUMBER() OVER (ORDER BY "Embedding" <=> @embedding) AS rank
+                       ROW_NUMBER() OVER (
+                           ORDER BY "Embedding" <=> @embedding,
+                                    "RelativePath" COLLATE "C", "ChunkOrdinal"
+                       ) AS rank
                 FROM index_entries
                 WHERE "RepositoryId" = @repositoryId
                   AND "IndexVersion" = @version
                   {(documentationOnly ? "AND \"Language\" = 'markdown'" : string.Empty)}
-                ORDER BY "Embedding" <=> @embedding
+                ORDER BY rank
                 LIMIT @depth
             )
             SELECT e."Id", e."RelativePath", e."Content", e."StartLine", e."EndLine", e."Language",
                    COALESCE(1.0 / (@k + l.rank), 0.0) + COALESCE(1.0 / (@k + s.rank), 0.0) AS score
-            FROM index_entries e
-            LEFT JOIN lexical l ON l."Id" = e."Id"
-            LEFT JOIN semantic s ON s."Id" = e."Id"
-            WHERE l."Id" IS NOT NULL OR s."Id" IS NOT NULL
-            ORDER BY score DESC
+            FROM lexical l
+            FULL JOIN semantic s ON s."Id" = l."Id"
+            JOIN index_entries e ON e."Id" = COALESCE(l."Id", s."Id")
+            ORDER BY score DESC, e."RelativePath" COLLATE "C", e."ChunkOrdinal"
             LIMIT @take;
             """;
 
