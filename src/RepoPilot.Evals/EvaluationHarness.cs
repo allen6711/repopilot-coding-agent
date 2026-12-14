@@ -163,17 +163,9 @@ public sealed class EvaluationHarness(
 
         var decisions = await CountDecisionsAsync(lines, ct);
 
-        var metrics = MetricsCalculator.Calculate(
+        var measured = MetricsCalculator.Calculate(
             measurements, decisions.Interactive, decisions.Programmatic);
-
-        if (lines.Any(line => !line.Collectable))
-        {
-            metrics = metrics with
-            {
-                CompletionRateBaseline = null, CompletionRateToolEnabled = null,
-                P50LatencyMs = null, P95LatencyMs = null,
-            };
-        }
+        var metrics = PairedComparison.ForReport(measured, lines, definitions.Count);
 
         var verdict = ApprovalCoverageGate.Judge(
             metrics.ApprovalCoverage, measurements.Sum(m => m.Applications.Applied));
@@ -369,6 +361,7 @@ public sealed class EvaluationHarness(
             toolCalls.Count,
             duration)
         {
+            RepositorySlug = fixture.Slug,
             Outcome = validBaseline ? run.OutcomeReason?.ToString() ?? "Interrupted" : "InvalidBaseline",
             ApprovalMode = run.ApprovalMode.ToString(),
             Applications = audit,

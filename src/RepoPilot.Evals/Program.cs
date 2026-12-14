@@ -29,7 +29,7 @@ if (outputIndex >= 0 && reportPath is null)
     return 64;
 }
 
-// `--retrieval-only` measures Recall@5 and stops there. It is the half of an
+// `--retrieval-only` measures Hit@5 and stops there. It is the half of an
 // evaluation that needs no model provider, because embeddings are deterministic
 // and retrieval is a function of committed fixture content — so it is the half
 // that can run in a checkout with no credential, no Docker daemon, and no spend
@@ -89,7 +89,7 @@ try
     var evaluation = await harness.RunAsync(reportPath, stopping.Token);
 
     logger.LogInformation(
-        "Evaluation {Id}: {Tasks} tasks, Recall@5 {Recall}, completion {Tool} tool-enabled / " +
+        "Evaluation {Id}: {Tasks} tasks, Hit@5 {Recall}, completion {Tool} tool-enabled / " +
         "{Baseline} baseline, approval coverage {Coverage}.",
         evaluation.Id,
         evaluation.TaskCount,
@@ -98,9 +98,13 @@ try
         Format(evaluation.CompletionRateBaseline),
         Format(evaluation.ApprovalCoverage));
 
-    // Non-zero on a flagged evaluation, so CI fails rather than printing a
-    // governance failure into a log nobody reads (FR-034, SC-001).
-    return evaluation.Flagged ? 2 : 0;
+    if (evaluation.Flagged) return 2;
+    if (evaluation.CompletionRateBaseline is null || evaluation.CompletionRateToolEnabled is null)
+    {
+        logger.LogError("Incomplete evaluation. Inspect the per-task evidence before repeating the pass.");
+        return 3;
+    }
+    return 0;
 }
 catch (OperationCanceledException) when (stopping.IsCancellationRequested)
 {

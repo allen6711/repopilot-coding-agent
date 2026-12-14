@@ -23,6 +23,7 @@ public sealed record TaskReportLine(
     int ToolCallCount,
     int DurationMs)
 {
+    public required string RepositorySlug { get; init; }
     public required string Outcome { get; init; }
     public required string ApprovalMode { get; init; }
     public required ApplicationAudit Applications { get; init; }
@@ -62,6 +63,7 @@ public sealed record EvaluationReport(
     IReadOnlyList<TaskReportLine> Tasks)
 {
     public string Grader => TaskGrader.Version;
+    public PairedComparison? Pairs => PairedComparison.From(Tasks, TaskSetSize);
 }
 
 /// <summary>One task's line in a retrieval-only report.</summary>
@@ -207,7 +209,7 @@ public sealed class ReportWriter(string resultsDirectory)
             evaluation.EndedAt,
             taskSetSize,
             evaluation.ChatModelId,
-            metrics,
+            PairedComparison.ForReport(metrics, tasks, taskSetSize),
             verdict.Flagged,
             verdict.Detail,
             refusals,
