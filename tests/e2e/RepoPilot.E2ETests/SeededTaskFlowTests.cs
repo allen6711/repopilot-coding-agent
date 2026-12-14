@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RepoPilot.Domain.Entities;
 using RepoPilot.Domain.Runs;
+using RepoPilot.Evals.Metrics;
 using Xunit;
 
 namespace RepoPilot.E2ETests;
@@ -138,6 +139,9 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
         var storedProposal = await db.ChangeProposals.SingleAsync(p => p.RunId == runId);
         Assert.Equal(storedProposal.DiffHash, approval.DiffHash);
         Assert.Equal(diffHash, approval.DiffHash);
+        var events = await db.RunEvents.Where(e => e.RunId == runId).ToListAsync();
+        Assert.Equal(new ApplicationAudit(1, 1), ApplicationAudit.Measure(
+            runId, stored.ApprovalMode, events, [(storedProposal, approval)]));
 
         // FR-026a, SC-012: the working copy is gone, while everything needed to
         // audit the run persists without it.
