@@ -416,10 +416,16 @@ export interface components {
             /** Format: date-time */
             endedAt?: string | null;
             taskCount?: number;
+            /** @description The chat model that produced the completion figures. Present because they are not comparable across models and the model is a configuration setting, so a figure without it cannot be attributed (Principle V). */
+            chatModelId?: string | null;
             recallAt5?: number | null;
             completionRateToolEnabled?: number | null;
             completionRateBaseline?: number | null;
             approvalCoverage?: number | null;
+            /** @description Decisions a person made. Reported separately from programmatic ones so a programmatic decision is never presented as a human one (SC-001). */
+            interactiveApprovals?: number;
+            /** @description Decisions the evaluation harness made (FR-015b, SC-001) */
+            programmaticApprovals?: number;
             toolSuccessRate?: number | null;
             avgToolCallsPerCompletedTask?: number | null;
             p50LatencyMs?: number | null;
@@ -640,9 +646,9 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     repositoryId: string;
-                    /** @description Required unless seededTaskId is supplied */
+                    /** @description Required without a seeded ID. If both are supplied the trimmed descriptions must agree. */
                     taskDescription?: string;
-                    /** @description Identifier from the committed evaluation task set */
+                    /** @description Selects the stored description and verification command for this repository. */
                     seededTaskId?: string;
                     /**
                      * @description false runs the retrieval-only baseline (FR-033)
@@ -671,7 +677,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Neither taskDescription nor seededTaskId supplied */
+            /** @description Missing task, unknown ID, wrong repository or conflicting description */
             422: {
                 headers: {
                     [name: string]: unknown;

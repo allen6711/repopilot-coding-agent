@@ -78,6 +78,9 @@ public sealed class RepoPilotHost : IAsyncLifetime
             builder.UseSetting("ConnectionStrings:RepoPilot", _postgres.ConnectionString!);
             builder.UseSetting("RepoPilot:Workspace:Root", WorkspaceRoot);
 
+            builder.UseSetting("RepoPilot:Evaluation:TasksDirectory",
+                Path.GetFullPath(Path.Combine(FixtureRoot, "../../tasks")));
+
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<IChatProviderAdapter>();

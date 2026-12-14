@@ -168,10 +168,10 @@ paths:
                 repositoryId: { type: string, format: uuid }
                 taskDescription:
                   type: string
-                  description: Required unless seededTaskId is supplied
+                  description: Required without a seeded ID. If both are supplied the trimmed descriptions must agree.
                 seededTaskId:
                   type: string
-                  description: Identifier from the committed evaluation task set
+                  description: Selects the stored description and verification command for this repository.
                 toolsEnabled:
                   type: boolean
                   default: true
@@ -188,7 +188,7 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "422":
-          description: Neither taskDescription nor seededTaskId supplied
+          description: Missing task, unknown ID, wrong repository or conflicting description
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }

@@ -4,6 +4,7 @@ using RepoPilot.Application.Ports;
 using RepoPilot.Application.Runs;
 using RepoPilot.Application.UseCases;
 using RepoPilot.Domain.Entities;
+using RepoPilot.Evals.Tasks;
 
 namespace RepoPilot.Api.Endpoints;
 
@@ -37,6 +38,7 @@ public static class RunEndpoints
         CreateRunRequest request,
         IRepositoryFixtureStore repositories,
         IRunStore runs,
+        EvaluationTaskLoader tasks,
         RunQueue queue,
         CancellationToken ct)
     {
@@ -61,6 +63,20 @@ public static class RunEndpoints
                 statusCode: StatusCodes.Status404NotFound);
         }
 
+        EvaluationTaskDefinition? definition = null;
+        if (!string.IsNullOrEmpty(seeded))
+        {
+            definition = (await tasks.LoadAsync(ct)).SingleOrDefault(t => t.Id == seeded);
+            if (definition is null || definition.RepositorySlug != repository.Slug ||
+                (!string.IsNullOrEmpty(task) && task != definition.Description.Trim()))
+            {
+                return Results.Problem(
+                    title: "Invalid seeded task",
+                    detail: "The task ID, repository and supplied description must match a single committed task.",
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+        }
+
         if (repository.ActiveIndexVersion is null || repository.IncludedFileCount == 0)
         {
             // Refused at submission rather than accepted and failed later. A run
@@ -77,8 +93,9 @@ public static class RunEndpoints
         var run = new Run
         {
             RepositoryId = repository.Id,
-            TaskDescription = task ?? $"Seeded task {seeded}",
-            SeededTaskId = string.IsNullOrEmpty(seeded) ? null : seeded,
+            TaskDescription = definition?.Description ?? task!,
+            SeededTaskId = definition?.Id,
+            VerifyCommandName = definition?.SuccessTestCommand,
             ToolsEnabled = request.ToolsEnabled ?? true,
         };
 

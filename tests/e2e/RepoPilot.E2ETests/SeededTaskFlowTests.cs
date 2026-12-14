@@ -26,6 +26,31 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [RequiresSandboxImageFact]
+    public async Task InvalidSeededRequestsLeaveNoRun()
+    {
+        using var client = host.CreateClient();
+        await using var db = host.CreateContext();
+        var before = await db.Runs.CountAsync();
+        foreach (var (id, text) in new[]
+        {
+            ("unknown-id", ""),
+            ("apibehavior-statement-window-06", ""),
+            ("bugfix-null-guard-01", "A different task"),
+            ("", " "),
+        })
+        {
+            using var response = await client.PostAsJsonAsync("/api/runs", new
+            {
+                repositoryId = host.RepositoryId,
+                seededTaskId = id,
+                taskDescription = text,
+            });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        }
+        Assert.Equal(before, await db.Runs.CountAsync());
+    }
+
+    [RequiresSandboxImageFact]
     public async Task ASeededTaskRunsFromCreationToAVerifiedResult()
     {
 
@@ -37,9 +62,6 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
         {
             repositoryId = host.RepositoryId,
             seededTaskId = "bugfix-null-guard-01",
-            taskDescription =
-                "OrderLookupService.Lookup throws when an order has no shipping address. " +
-                "Add the missing guard.",
         });
 
         Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
@@ -101,6 +123,11 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
 
         // 6. The record supports every claim above -----------------------------
         await using var db = host.CreateContext();
+
+        var stored = await db.Runs.SingleAsync(r => r.Id == runId);
+        Assert.StartsWith("Looking up an order", stored.TaskDescription);
+        Assert.Equal("unit", stored.VerifyCommandName);
+        Assert.Equal(ApprovalMode.Interactive, stored.ApprovalMode);
 
         var approval = await db.ApprovalDecisions.SingleAsync(a => a.RunId == runId);
         Assert.Equal(Actor, approval.DecidedBy);
