@@ -138,6 +138,10 @@ namespace RepoPilot.Infrastructure.Migrations
                     b.Property<decimal?>("AvgToolCallsPerCompletedTask")
                         .HasColumnType("numeric(6,2)");
 
+                    b.Property<string>("ChatModelId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<decimal?>("CompletionRateBaseline")
                         .HasColumnType("numeric(5,4)");
 
@@ -343,6 +347,12 @@ namespace RepoPilot.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<string>("BaselineExcerpts")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ContextCharactersUsed")
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

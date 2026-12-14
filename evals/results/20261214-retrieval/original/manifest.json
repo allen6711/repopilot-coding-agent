@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "source": "90f9227c865e02d11fc5055c5137598d8a83b381",
+  "inputsSha256": {
+    "evals/tasks": "989aa80bdb3894a102268f89bc2528e2494afdd43a97a308aee3ee9a782c097d",
+    "evals/fixtures/sample-dotnet-api": "bf99f5e8a91e9e5a2abed66d185d60b584c14f741f9a4ad30912b62357e18832",
+    "evals/fixtures/sample-dotnet-billing": "6b239115bf3ff0e5be0e2774871997486ddfd6e8fa28338d65e1cb890115e9e4"
+  },
+  "dotnetSdk": "10.0.302",
+  "platform": [
+    "Darwin",
+    "arm64"
+  ],
+  "docker": "29.3.1",
+  "databaseImage": "pgvector/pgvector:pg17",
+  "databaseDigests": [
+    "pgvector/pgvector@sha256:7ae6051efd0e60444282c27c7e141af07f322ce033300e727a49c3dd11075e38"
+  ],
+  "databaseArchitecture": "arm64",
+  "concurrency": 1,
+  "sha256": {
+    "retrieval.json": "ecbab4a8bd894943c78b6c38a0952388f4c0e758ee84aad6224ec75bad10eaec",
+    "replay.json": "23511510e7cc7ee64820709aa4d71f3e13ce52345f0c935ef166868e495ea302"
+  }
+}

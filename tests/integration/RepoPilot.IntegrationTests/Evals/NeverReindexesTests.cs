@@ -1,21 +1,7 @@
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using RepoPilot.Application.Approval;
-using RepoPilot.Application.Configuration;
-using RepoPilot.Application.Runs;
-using RepoPilot.Application.UseCases;
 using RepoPilot.Domain.Entities;
 using RepoPilot.Evals;
-using RepoPilot.Evals.Reporting;
-using RepoPilot.Evals.Tasks;
-using RepoPilot.Infrastructure.Events;
 using RepoPilot.Infrastructure.Persistence;
-using RepoPilot.Infrastructure.Persistence.Repositories;
-using RepoPilot.Infrastructure.Providers;
-using RepoPilot.Infrastructure.Retrieval;
 using RepoPilot.IntegrationTests.Infrastructure;
-using RepoPilot.IntegrationTests.Runs;
-using RepoPilot.IntegrationTests.Security;
 using Xunit;
 
 namespace RepoPilot.IntegrationTests.Evals;
@@ -55,53 +41,6 @@ public sealed class NeverReindexesTests(PostgresFixture postgres) : IDisposable
         }
     }
 
-    /// <summary>
-    /// Builds a harness over the real stores. Only the pieces that would reach a
-    /// model or a container are substituted; everything the test asserts on is the
-    /// production type.
-    /// </summary>
-    private EvaluationHarness Build(RepoPilotDbContext db, string resultsDirectory)
-    {
-        var recorder = new RunEventRecorder(new EfRunEventStore(db), new NullRunEventPublisher());
-        var workspaces = new TempWorkspaceProvisioner();
-        _disposables.Add(workspaces);
-
-        var orchestrator = new RunOrchestrator(
-            new EfRunStore(db),
-            new EfRepositoryFixtureStore(db),
-            new EfProposalStore(db),
-            new EfApprovalStore(db),
-            workspaces,
-            ScriptedAgent.ThatCannotFindAnything(),
-            new ScriptedCapabilities(new EfProposalStore(db), testsPass: true, recorder),
-            recorder,
-            Options.Create(new RunConcurrencyOptions()),
-            Options.Create(new RetrievalOptions()),
-            new ScriptedBaselineContext());
-
-        var decide = new DecideProposalUseCase(
-            new EfProposalStore(db), new EfApprovalStore(db), new EfRunStore(db), recorder);
-
-        return new EvaluationHarness(
-            new EvaluationTaskLoader(CommittedArtifacts.TasksDirectory),
-            new EfRepositoryFixtureStore(db),
-            new EfRunStore(db),
-            new EfProposalStore(db),
-            new EfApprovalStore(db),
-            new EfRunEventStore(db),
-            new EfTestResultStore(db),
-            new EfEvaluationStore(db),
-            orchestrator,
-            new ProgrammaticApproval(decide, new EfProposalStore(db), new EfRunStore(db)),
-            new FixtureBaselineProbe(new RecordingSandbox(), new WorkspaceOptions()),
-            new HybridRetriever(
-                db,
-                new DeterministicEmbeddingAdapter(RepoPilotDbContext.EmbeddingDimensions),
-                new RetrievalOptions()),
-            new ReportWriter(resultsDirectory),
-            NullLogger<EvaluationHarness>.Instance);
-    }
-
     [RequiresDockerFact]
     public async Task AnUnindexedFixtureIsRefusedRatherThanIndexed()
     {
@@ -125,7 +64,7 @@ public sealed class NeverReindexesTests(PostgresFixture postgres) : IDisposable
         await db.SaveChangesAsync();
 
         var refusal = await Assert.ThrowsAsync<EvaluationRefusedException>(
-            () => Build(db, results).RunAsync());
+            () => ScriptedHarness.Build(db, results, _disposables).RunAsync());
 
         Assert.Contains("no active index", refusal.Message, StringComparison.OrdinalIgnoreCase);
 
@@ -148,7 +87,7 @@ public sealed class NeverReindexesTests(PostgresFixture postgres) : IDisposable
         _roots.Add(results);
 
         var refusal = await Assert.ThrowsAsync<EvaluationRefusedException>(
-            () => Build(db, results).RunAsync());
+            () => ScriptedHarness.Build(db, results, _disposables).RunAsync());
 
         Assert.Contains("not registered", refusal.Message, StringComparison.OrdinalIgnoreCase);
     }

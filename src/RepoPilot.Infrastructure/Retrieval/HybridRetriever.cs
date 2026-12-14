@@ -65,18 +65,6 @@ public sealed class HybridRetriever(
 
         var take = limit ?? options.DefaultResultLimit;
 
-        var activeVersion = await db.Repositories
-            .Where(r => r.Id == repositoryId)
-            .Select(r => r.ActiveIndexVersion)
-            .FirstOrDefaultAsync(ct);
-
-        if (activeVersion is null)
-        {
-            // Never indexed, or indexed but never swapped in. Returning nothing
-            // is correct; a run against it is refused higher up.
-            return [];
-        }
-
         var vectors = await embeddings.EmbedAsync([query], ct);
         var queryVector = new Vector(vectors[0]);
 
@@ -86,7 +74,11 @@ public sealed class HybridRetriever(
         var candidateDepth = Math.Max(take * 5, 50);
 
         var sql = $"""
-            WITH terms AS (
+            -- Read the version and its entries from one statement snapshot.
+            WITH active AS (
+                SELECT "ActiveIndexVersion" AS version FROM repositories WHERE "Id" = @repositoryId
+            ),
+            terms AS (
                 -- The query's lexemes, OR-ed together.
                 --
                 -- plainto_tsquery ANDs every term, which makes it the right tool
@@ -110,11 +102,12 @@ public sealed class HybridRetriever(
                 SELECT e."Id",
                        ROW_NUMBER() OVER (
                            ORDER BY ts_rank(e."ContentSearchVector", t.tsq) DESC,
-                                    similarity(e."Content", @query) DESC
+                                    similarity(e."Content", @query) DESC,
+                                    e."RelativePath" COLLATE "C", e."ChunkOrdinal"
                        ) AS rank
                 FROM index_entries e, terms t
                 WHERE e."RepositoryId" = @repositoryId
-                  AND e."IndexVersion" = @version
+                  AND e."IndexVersion" = (SELECT version FROM active)
                   {(documentationOnly ? "AND e.\"Language\" = 'markdown'" : string.Empty)}
                   AND (
                         e."ContentSearchVector" @@ t.tsq
@@ -125,25 +118,28 @@ public sealed class HybridRetriever(
                         -- candidacy.
                         OR e."Content" ILIKE ANY (@identifierPatterns)
                       )
+                ORDER BY rank
                 LIMIT @depth
             ),
             semantic AS (
                 SELECT "Id",
-                       ROW_NUMBER() OVER (ORDER BY "Embedding" <=> @embedding) AS rank
+                       ROW_NUMBER() OVER (
+                           ORDER BY "Embedding" <=> @embedding,
+                                    "RelativePath" COLLATE "C", "ChunkOrdinal"
+                       ) AS rank
                 FROM index_entries
                 WHERE "RepositoryId" = @repositoryId
-                  AND "IndexVersion" = @version
+                  AND "IndexVersion" = (SELECT version FROM active)
                   {(documentationOnly ? "AND \"Language\" = 'markdown'" : string.Empty)}
-                ORDER BY "Embedding" <=> @embedding
+                ORDER BY rank
                 LIMIT @depth
             )
             SELECT e."Id", e."RelativePath", e."Content", e."StartLine", e."EndLine", e."Language",
                    COALESCE(1.0 / (@k + l.rank), 0.0) + COALESCE(1.0 / (@k + s.rank), 0.0) AS score
-            FROM index_entries e
-            LEFT JOIN lexical l ON l."Id" = e."Id"
-            LEFT JOIN semantic s ON s."Id" = e."Id"
-            WHERE l."Id" IS NOT NULL OR s."Id" IS NOT NULL
-            ORDER BY score DESC
+            FROM lexical l
+            FULL JOIN semantic s ON s."Id" = l."Id"
+            JOIN index_entries e ON e."Id" = COALESCE(l."Id", s."Id")
+            ORDER BY score DESC, e."RelativePath" COLLATE "C", e."ChunkOrdinal"
             LIMIT @take;
             """;
 
@@ -161,7 +157,6 @@ public sealed class HybridRetriever(
             "identifierPatterns",
             IdentifierTokens(query).Select(t => $"%{EscapeLike(t)}%").ToArray());
         command.Parameters.AddWithValue("repositoryId", repositoryId);
-        command.Parameters.AddWithValue("version", activeVersion.Value);
         command.Parameters.AddWithValue("embedding", queryVector);
         command.Parameters.AddWithValue("depth", candidateDepth);
         command.Parameters.AddWithValue("take", take);

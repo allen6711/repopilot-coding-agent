@@ -180,6 +180,12 @@ public sealed class Run
     /// </summary>
     public string? VerifyCommandName { get; set; }
 
+    /// <summary>Private fixed-context excerpts kept until the run terminates.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? BaselineExcerpts { get; set; }
+
+    public int ContextCharactersUsed { get; set; }
+
     public ApprovalMode ApprovalMode { get; set; } = ApprovalMode.Interactive;
 
     public Guid? EvaluationRunId { get; set; }
@@ -330,6 +336,23 @@ public sealed class EvaluationRun
     public DateTimeOffset? EndedAt { get; set; }
 
     public int TaskCount { get; set; }
+
+    /// <summary>
+    /// The chat model that produced this evaluation's completion figures.
+    /// <para>
+    /// Stored because the model is configurable and the figures are not
+    /// comparable across models. A completion rate without it is a number with no
+    /// subject: Principle V requires a published figure to be traceable to the
+    /// measurement behind it, and two evaluations differing only by a setting
+    /// would otherwise be indistinguishable rows.
+    /// </para>
+    /// <para>
+    /// Null for a measurement that called no model — the retrieval-only mode does
+    /// not create one of these at all, but a record written before any task ran
+    /// has not yet asked the adapter.
+    /// </para>
+    /// </summary>
+    public string? ChatModelId { get; set; }
 
     public decimal? RecallAt5 { get; set; }
 

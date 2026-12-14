@@ -3,29 +3,15 @@ using RepoPilot.Domain.Workspace;
 namespace RepoPilot.UnitTests.Evals;
 
 /// <summary>
-/// Reference solutions stay out of the agent's reach (FR-035).
-/// <para>
-/// The guarantee has two halves and both are checked here. The layout half:
-/// <c>evals/tasks/_reference/</c> is not inside any fixture, so no indexer walk
-/// and no working-copy build can pick it up. The guard half: even naming it
-/// explicitly, from inside a fixture root, resolves to a refusal rather than to a
-/// file.
-/// </para>
-/// <para>
-/// Either half alone would be a weaker claim than the one FR-035 makes. A layout
-/// that keeps them apart could be undone by moving a directory; a guard that
-/// refuses traversal says nothing about a reference file placed inside a fixture
-/// by mistake.
-/// </para>
+/// Check the location of the author notes and executable controls, then exercise
+/// the same read guard used by the agent inside a fixture.
 /// </summary>
 public sealed class ReferenceSolutionsAreUnreachableTests
 {
     [Fact]
     public void ReferenceSolutionsAreCommitted()
     {
-        // Guards against the rest of this class passing vacuously: a claim that
-        // nothing can reach the reference directory is worth nothing if the
-        // directory is empty.
+        Assert.True(File.Exists(Path.Combine(CommittedTaskSet.RepositoryRoot, "evals", "controls", "v2.json")));
         Assert.True(Directory.Exists(CommittedTaskSet.ReferenceDirectory));
 
         Assert.NotEmpty(Directory.GetFiles(CommittedTaskSet.ReferenceDirectory, "*.md"));
@@ -34,16 +20,21 @@ public sealed class ReferenceSolutionsAreUnreachableTests
     [Fact]
     public void TheReferenceDirectoryIsOutsideEveryFixtureRoot()
     {
-        var reference = Path.GetFullPath(CommittedTaskSet.ReferenceDirectory);
+        var references = new[]
+        {
+            CommittedTaskSet.ReferenceDirectory,
+            Path.Combine(CommittedTaskSet.RepositoryRoot, "evals", "controls"),
+        };
 
         foreach (var fixture in Directory.GetDirectories(CommittedTaskSet.FixturesDirectory))
         {
             var root = Path.GetFullPath(fixture) + Path.DirectorySeparatorChar;
 
-            Assert.False(
-                reference.StartsWith(root, StringComparison.Ordinal),
-                $"Reference solutions sit inside fixture '{Path.GetFileName(fixture)}'. " +
-                "The indexer walks a fixture root, so they would reach model context (FR-035).");
+            foreach (var reference in references)
+            {
+                Assert.False(Path.GetFullPath(reference).StartsWith(root, StringComparison.Ordinal),
+                    $"Reference inputs sit inside fixture '{Path.GetFileName(fixture)}'.");
+            }
         }
     }
 
@@ -75,6 +66,8 @@ public sealed class ReferenceSolutionsAreUnreachableTests
     /// description could name and none of them resolves.
     /// </summary>
     [Theory]
+    [InlineData("../../controls/v2.json")]
+    [InlineData("/evals/controls/v2.json")]
     [InlineData("../tasks/_reference/bugfix-null-guard-01.md")]
     [InlineData("../../tasks/_reference/bugfix-null-guard-01.md")]
     [InlineData("src/../../../tasks/_reference/bugfix-null-guard-01.md")]

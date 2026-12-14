@@ -31,13 +31,8 @@ public static class ApprovalCoverageGate
     {
         if (appliedChangeCount == 0)
         {
-            // Not flagged. An evaluation where no condition produced an
-            // approvable change has nothing to say about approval coverage, and
-            // flagging it would report a governance failure where there was a
-            // task-completion failure.
             return new ApprovalCoverageVerdict(
-                Flagged: false,
-                Detail: string.Empty);
+                Flagged: true, Detail: "Approval coverage is unmeasured because no changes were applied.");
         }
 
         if (coverage is null)

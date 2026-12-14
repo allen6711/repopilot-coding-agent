@@ -52,7 +52,11 @@ public static class BaselineMode
             EvaluationRunId = evaluationRunId,
         };
 
-    /// <summary>The conditions every task is run under, in execution order.</summary>
+    /// <summary>Alternate the starting condition for consecutive tasks.</summary>
+    public static IEnumerable<EvaluationMode> ConditionsFor(int taskIndex) =>
+        taskIndex % 2 == 0 ? Conditions : Conditions.Reverse();
+
+    /// <summary>The two conditions in the first pair.</summary>
     public static IReadOnlyList<EvaluationMode> Conditions { get; } =
     [
         EvaluationMode.Baseline,

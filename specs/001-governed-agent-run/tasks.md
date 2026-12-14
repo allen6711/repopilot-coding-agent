@@ -521,3 +521,22 @@ Principle V is built around — the figure came first and the defect followed fr
   70.0%, below the 80% the criterion requires)
 - [X] T150 Update the README's measured Recall@5 row from the new report, and state whether SC-005 is
   met, per Principle V (partial)
+
+---
+
+## Phase 10: Convergence
+
+Appended 2026-09-26, before the first credentialed evaluation rather than after it. The gap is only
+visible once someone is about to spend money producing the figure it would spoil.
+
+- [X] T151 Record which model produced an evaluation: add the chat model id to `EvaluationRun` and to
+  the committed report, read from `IChatProviderAdapter.ModelId`, in
+  `src/RepoPilot.Domain/Entities/Entities.cs`, `src/RepoPilot.Evals/EvaluationHarness.cs`,
+  `src/RepoPilot.Evals/Reporting/ReportWriter.cs`, and a migration under
+  `src/RepoPilot.Infrastructure/Migrations/` per Principle V (missing — neither the entity nor the
+  report carries it, so a completion rate in `evals/results/` cannot be attributed to the model that
+  produced it, and `ModelId` is configurable, so the figure changes with a setting that leaves no
+  trace in the result)
+- [X] T152 Coverage: an evaluation record and its report both carry the model id the adapter reports,
+  in `tests/integration/RepoPilot.IntegrationTests/Contracts/EvaluationApiContractTests.cs` or a
+  sibling, per Principle V (missing)

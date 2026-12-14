@@ -5,12 +5,11 @@
 # fetched at test time, so every dependency must already be present in the
 # image. A fixture whose tests need a network fetch is not a valid fixture.
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:aff8e56307cc2389d1b07d60a2d9512402361d445be6e24630e1edf89ae50bcd
 
 # Non-root. The working copy is bind-mounted at /workspace and is the only
 # writable path the test process is given.
-# The sandbox runs as UID 1000 -- DockerSandboxRunner passes User="1000:1000"
-# unconditionally, so the image must have a usable home for that UID. Several
+# UID 1000 is the fallback when the host service runs as root. Several
 # official base images already ship a user there (the SDK image, node), so
 # creating one blindly fails the build. Adopt whoever holds it, or create one.
 RUN if id -u 1000 >/dev/null 2>&1; then \
@@ -44,7 +43,10 @@ RUN dotnet restore /tmp/warmup/warmup.csproj --packages /home/runner/.nuget/pack
 # writable, non-executable, per-container path rather than requiring a hole in
 # the read-only root. The package cache stays in the image, where it only needs
 # to be read.
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+# A bind mount may belong to a UID without a passwd entry. NuGet also needs
+# a writable HOME for its first-run migration mutex, even with DOTNET_CLI_HOME.
+ENV HOME=/tmp \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
     DOTNET_CLI_HOME=/tmp/dotnet-cli \
     NUGET_PACKAGES=/home/runner/.nuget/packages \

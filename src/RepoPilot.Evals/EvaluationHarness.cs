@@ -4,6 +4,7 @@ using RepoPilot.Application.Ports;
 using RepoPilot.Application.Runs;
 using RepoPilot.Domain.Entities;
 using RepoPilot.Domain.Runs;
+using RepoPilot.Evals.Grading;
 using RepoPilot.Evals.Metrics;
 using RepoPilot.Evals.Modes;
 using RepoPilot.Evals.Reporting;
@@ -43,6 +44,7 @@ public sealed class EvaluationHarness(
     ITestResultStore testResults,
     IEvaluationStore evaluations,
     RunOrchestrator orchestrator,
+    IChatProviderAdapter chatProvider,
     ProgrammaticApproval approval,
     FixtureBaselineProbe baseline,
     HybridRetriever retriever,
@@ -76,7 +78,14 @@ public sealed class EvaluationHarness(
                 $"No committed tasks were found under {tasks.TasksDirectory}.");
         }
 
-        var evaluation = new EvaluationRun { TaskCount = definitions.Count };
+        // Asked at creation rather than at the end, so an evaluation polled while
+        // it runs already says which model is producing it.
+        var evaluation = new EvaluationRun
+        {
+            TaskCount = definitions.Count,
+            ChatModelId = chatProvider.ModelId,
+        };
+
         await evaluations.AddAsync(evaluation, ct);
 
         return evaluation;
@@ -114,8 +123,9 @@ public sealed class EvaluationHarness(
         // paths from thirty runs refusing one.
         var recorded = new List<RunEvent>();
 
-        foreach (var task in definitions)
+        for (var index = 0; index < definitions.Count; index++)
         {
+            var task = definitions[index];
             var fixture = await RequireIndexedFixtureAsync(task, ct);
 
             // Measured once per task, not once per condition. The query is the
@@ -123,15 +133,14 @@ public sealed class EvaluationHarness(
             // between them, so a second measurement could only differ by noise.
             var (retrievalHit, _) = await RecallAt5.MeasureAsync(retriever, fixture.Id, task, ct);
 
-            var baselineFailed = await baseline.FailsBeforeChangeAsync(
-                fixture, task.BaselineTestCommand, ct);
+            var original = await baseline.MeasureAsync(fixture, task.BaselineTestCommand, null, ct);
 
-            foreach (var mode in BaselineMode.Conditions)
+            foreach (var mode in BaselineMode.ConditionsFor(index))
             {
                 ct.ThrowIfCancellationRequested();
 
                 var (measurement, line) = await RunOneAsync(
-                    task, fixture, evaluation.Id, mode, retrievalHit, baselineFailed, recorded, ct);
+                    task, fixture, evaluation.Id, mode, retrievalHit, original, recorded, ct);
 
                 measurements.Add(measurement);
                 lines.Add(line);
@@ -154,15 +163,22 @@ public sealed class EvaluationHarness(
 
         var decisions = await CountDecisionsAsync(lines, ct);
 
-        var metrics = MetricsCalculator.Calculate(
+        var measured = MetricsCalculator.Calculate(
             measurements, decisions.Interactive, decisions.Programmatic);
+        var metrics = PairedComparison.ForReport(measured, lines, definitions.Count);
 
         var verdict = ApprovalCoverageGate.Judge(
-            metrics.ApprovalCoverage, measurements.Count(m => m.AppliedChange));
+            metrics.ApprovalCoverage, measurements.Sum(m => m.Applications.Applied));
 
         var refusals = RefusalReport.Summarise(recorded);
 
         evaluation.EndedAt = DateTimeOffset.UtcNow;
+
+        // BeginAsync sets this, but ExecuteAsync is public and takes a record the
+        // caller may have built. Filling it here means no report can be written
+        // without the model that produced it.
+        evaluation.ChatModelId ??= chatProvider.ModelId;
+
         evaluation.RecallAt5 = metrics.RecallAt5;
         evaluation.CompletionRateToolEnabled = metrics.CompletionRateToolEnabled;
         evaluation.CompletionRateBaseline = metrics.CompletionRateBaseline;
@@ -206,7 +222,7 @@ public sealed class EvaluationHarness(
         Guid evaluationId,
         EvaluationMode mode,
         bool retrievalHit,
-        bool baselineFailed,
+        TestEvidence original,
         List<RunEvent> recorded,
         CancellationToken ct)
     {
@@ -238,7 +254,7 @@ public sealed class EvaluationHarness(
                 ex, "Task {Task} ({Mode}) ended in failure.", task.Id, mode);
         }
 
-        return await MeasureAsync(task, run.Id, mode, retrievalHit, baselineFailed, recorded, ct);
+        return await MeasureAsync(task, fixture, run.Id, mode, retrievalHit, original, recorded, ct);
     }
 
     /// <summary>
@@ -270,10 +286,11 @@ public sealed class EvaluationHarness(
     /// </summary>
     private async Task<(TaskMeasurement, TaskReportLine)> MeasureAsync(
         EvaluationTaskDefinition task,
+        RepositoryFixture fixture,
         Guid runId,
         EvaluationMode mode,
         bool retrievalHit,
-        bool baselineFailed,
+        TestEvidence original,
         List<RunEvent> recorded,
         CancellationToken ct)
     {
@@ -285,14 +302,41 @@ public sealed class EvaluationHarness(
 
         var toolCalls = runEvents.Where(e => e.EventType == RunEventType.ToolCall).ToList();
 
-        var applyEvents = runEvents.Count(e =>
-            e.ToolName == "apply_patch" && e.Status == RunEventStatus.Succeeded);
+        var records = new List<(ChangeProposal, ApprovalDecision)>();
+        foreach (var proposal in await proposals.ListForRunAsync(runId, ct))
+        {
+            if (await approvals.FindByProposalAsync(proposal.Id, ct) is { } decision)
+            {
+                records.Add((proposal, decision));
+            }
+        }
+        var audit = ApplicationAudit.Measure(runId, run.ApprovalMode, toolCalls, records);
 
         var results = await testResults.ListForRunAsync(runId, ct);
         var last = results.Count == 0 ? null : results[^1];
 
-        var met = last is not null &&
-            task.SuccessCondition.IsMet(last.Passed, baselineFailed, last.Output);
+        bool validBaseline = TaskGrader.ValidBaseline(task, original);
+        var collectable = validBaseline && run.StartedAt.HasValue && run.EndedAt.HasValue &&
+            run.OutcomeReason is OutcomeReason.Completed or OutcomeReason.RevisionLimitReached or
+                OutcomeReason.DeliberateNoOp or OutcomeReason.InsufficientContext;
+        var grade = new Grade(validBaseline ? "NoVerifiedChange" : "InvalidBaseline", collectable);
+        var candidate = last is null ? null : TestEvidence.Parse(last.Passed, last.ExitCode, last.TimedOut, last.Output);
+        var variants = new Dictionary<string, TestEvidence>();
+        if (collectable && run.OutcomeReason == OutcomeReason.Completed)
+        {
+            if (candidate is null || last!.CommandName != task.SuccessTestCommand ||
+                last.RevisionAttempt != run.RevisionAttempt || !last.Passed)
+            {
+                grade = new("InvalidVerificationEvidence", false);
+            }
+            else
+            {
+                (grade, variants) = await TaskGrader.GradeRunAsync(
+                    baseline, fixture, task, original, candidate, audit, records, ct);
+            }
+        }
+        collectable &= grade.Measured;
+        var met = collectable && grade.Passed;
 
         var duration = run.StartedAt is null || run.EndedAt is null
             ? 0
@@ -305,8 +349,7 @@ public sealed class EvaluationHarness(
             SuccessConditionMet: met,
             ToolCallCount: toolCalls.Count,
             ToolCallFailures: toolCalls.Count(e => e.Status == RunEventStatus.Failed),
-            AppliedChange: applyEvents > 0,
-            HadApprovalRecord: await EveryAppliedChangeWasApprovedAsync(runId, applyEvents, ct),
+            Applications: audit,
             DurationMs: duration);
 
         var line = new TaskReportLine(
@@ -316,43 +359,20 @@ public sealed class EvaluationHarness(
             retrievalHit,
             met,
             toolCalls.Count,
-            duration);
+            duration)
+        {
+            RepositorySlug = fixture.Slug,
+            Outcome = validBaseline ? run.OutcomeReason?.ToString() ?? "Interrupted" : "InvalidBaseline",
+            ApprovalMode = run.ApprovalMode.ToString(),
+            Applications = audit,
+            Collectable = collectable,
+            GradeReason = grade.Reason,
+            Baseline = original,
+            Verification = candidate,
+            Variants = variants,
+        };
 
         return (measurement, line);
-    }
-
-    /// <summary>
-    /// Whether every change this run wrote is covered by a matching decision
-    /// (SC-001).
-    /// <para>
-    /// Checked against the stored records rather than inferred from the
-    /// orchestrator having refused to write without one. The orchestrator's check
-    /// is the control; this is the measurement of whether the control held, and a
-    /// measurement that assumes its own answer measures nothing.
-    /// </para>
-    /// </summary>
-    private async Task<bool> EveryAppliedChangeWasApprovedAsync(
-        Guid runId, int applyEvents, CancellationToken ct)
-    {
-        if (applyEvents == 0)
-        {
-            return false;
-        }
-
-        var covered = 0;
-
-        foreach (var proposal in await proposals.ListForRunAsync(runId, ct))
-        {
-            var decision = await approvals.FindByProposalAsync(proposal.Id, ct);
-
-            if (decision is { Decision: ApprovalDecisionKind.Approve } &&
-                string.Equals(decision.DiffHash, proposal.DiffHash, StringComparison.Ordinal))
-            {
-                covered++;
-            }
-        }
-
-        return covered >= applyEvents;
     }
 
     /// <summary>
@@ -394,7 +414,7 @@ public sealed class EvaluationHarness(
             {
                 var decision = await approvals.FindByProposalAsync(proposal.Id, ct);
 
-                if (decision is null)
+                if (decision?.Decision != ApprovalDecisionKind.Approve)
                 {
                     continue;
                 }

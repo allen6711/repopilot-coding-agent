@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   DOTNET_NOLOGO: true
@@ -31,6 +35,12 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -warnaserror
 
+      - name: Verify published results and input digests
+        run: |
+          python3 -B -m unittest discover -s scripts
+          python3 -B scripts/verify_results.py
+          python3 -B scripts/check_grading.py
+
       - name: Unit tests
         run: >-
           dotnet test tests/unit/RepoPilot.UnitTests/RepoPilot.UnitTests.csproj
@@ -41,6 +51,10 @@ jobs:
       # also the only check that sandbox/Dockerfile.dotnet still builds.
       - name: Build the sandbox fixture image
         run: docker build -f sandbox/Dockerfile.dotnet -t repopilot/fixture-dotnet:1 .
+
+      - name: Replay all grading controls in Docker
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 -B scripts/check_grading.py --no-restore --replay artifacts/controls
 
       - name: Integration tests
         run: >-
@@ -63,6 +77,22 @@ jobs:
       # and the tests that need one measure latency rather than a control.
       - name: Assert no control was left unverified
         run: python3 .github/scripts/check_skips.py TestResults/integration.trx TestResults/e2e.trx
+
+      - name: Rebuild both indexes and compare ranked paths
+        run: |
+          python3 -B scripts/benchmark.py --no-restore artifacts/retrieval
+          python3 -B scripts/verify_results.py --compare artifacts/retrieval
+
+      - name: Package the verified retrieval evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-${{ github.sha }}
+          path: |
+            artifacts/retrieval/manifest.json
+            artifacts/retrieval/replay.json
+            artifacts/retrieval/retrieval.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload test results
         if: always()
@@ -91,6 +121,10 @@ jobs:
           cache-dependency-path: web/repopilot-ui/pnpm-lock.yaml
 
       - run: pnpm install --frozen-lockfile
+      - name: Check generated API types
+        run: |
+          pnpm generate:api
+          git diff --exit-code -- src/api/schema.ts
       - run: pnpm lint
       - run: pnpm exec tsc --noEmit
       - run: pnpm build

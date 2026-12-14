@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using RepoPilot.Domain.Entities;
+using RepoPilot.Evals.Grading;
 using RepoPilot.Evals.Metrics;
 
 namespace RepoPilot.Evals.Reporting;
@@ -20,7 +21,18 @@ public sealed record TaskReportLine(
     bool RelevantFileInTop5,
     bool SuccessConditionMet,
     int ToolCallCount,
-    int DurationMs);
+    int DurationMs)
+{
+    public required string RepositorySlug { get; init; }
+    public required string Outcome { get; init; }
+    public required string ApprovalMode { get; init; }
+    public required ApplicationAudit Applications { get; init; }
+    public required bool Collectable { get; init; }
+    public required string GradeReason { get; init; }
+    public required TestEvidence Baseline { get; init; }
+    public required TestEvidence? Verification { get; init; }
+    public required IReadOnlyDictionary<string, TestEvidence> Variants { get; init; }
+}
 
 /// <summary>
 /// The committed evaluation report.
@@ -29,6 +41,10 @@ public sealed record TaskReportLine(
 /// <param name="StartedAt">When it began.</param>
 /// <param name="EndedAt">When it finished.</param>
 /// <param name="TaskSetSize">How many committed tasks were loaded.</param>
+/// <param name="ChatModelId">
+/// The model that produced the completion figures. Present because they are not
+/// comparable across models, and the model is a configuration setting (Principle V).
+/// </param>
 /// <param name="Metrics">The reported figures.</param>
 /// <param name="ApprovalCoverageFlagged">Whether the release gate failed (SC-001).</param>
 /// <param name="ApprovalCoverageDetail">What the gate found.</param>
@@ -39,11 +55,16 @@ public sealed record EvaluationReport(
     DateTimeOffset StartedAt,
     DateTimeOffset? EndedAt,
     int TaskSetSize,
+    string? ChatModelId,
     EvaluationMetrics Metrics,
     bool ApprovalCoverageFlagged,
     string ApprovalCoverageDetail,
     RefusalSummary Refusals,
-    IReadOnlyList<TaskReportLine> Tasks);
+    IReadOnlyList<TaskReportLine> Tasks)
+{
+    public string Grader => TaskGrader.Version;
+    public PairedComparison? Pairs => PairedComparison.From(Tasks, TaskSetSize);
+}
 
 /// <summary>One task's line in a retrieval-only report.</summary>
 /// <param name="TaskId">Which committed task.</param>
@@ -187,7 +208,8 @@ public sealed class ReportWriter(string resultsDirectory)
             evaluation.StartedAt,
             evaluation.EndedAt,
             taskSetSize,
-            metrics,
+            evaluation.ChatModelId,
+            PairedComparison.ForReport(metrics, tasks, taskSetSize),
             verdict.Flagged,
             verdict.Detail,
             refusals,

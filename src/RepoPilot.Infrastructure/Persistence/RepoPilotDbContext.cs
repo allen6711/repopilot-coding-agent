@@ -328,6 +328,11 @@ public class RepoPilotDbContext(DbContextOptions<RepoPilotDbContext> options) : 
             e.ToTable("evaluation_runs");
             e.HasKey(x => x.Id);
 
+            // Bounded like every other identifier column in the schema. A model id
+            // is a short provider-defined string, and an unbounded text column
+            // invites something else being stored in it later.
+            e.Property(x => x.ChatModelId).HasMaxLength(128);
+
             foreach (var rate in new[]
                      {
                          nameof(EvaluationRun.RecallAt5),

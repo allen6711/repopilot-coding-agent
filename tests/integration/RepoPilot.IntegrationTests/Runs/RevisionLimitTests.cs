@@ -45,7 +45,7 @@ public sealed class RevisionLimitTests : IDisposable
     }
 
     private (RunOrchestrator Orchestrator, ScriptedCapabilities Capabilities) Build(
-        bool testsPass, int maxRevisions = 2)
+        bool testsPass, int maxRevisions = 2, ScriptedAgent? agent = null)
     {
         var capabilities = new ScriptedCapabilities(_proposals, testsPass);
 
@@ -55,12 +55,12 @@ public sealed class RevisionLimitTests : IDisposable
             _proposals,
             _approvals,
             _workspaces,
-            ScriptedAgent.ThatProposes(),
+            agent ?? ScriptedAgent.ThatProposes(),
             capabilities,
             _events,
             Options.Create(new RunConcurrencyOptions { MaxRevisionAttempts = maxRevisions }),
             Options.Create(new RetrievalOptions()),
-            new ScriptedBaselineContext());
+            new ScriptedBaselineContext("initial excerpts"));
 
         return (orchestrator, capabilities);
     }
@@ -79,6 +79,61 @@ public sealed class RevisionLimitTests : IDisposable
 
         await new DecideProposalUseCase(_proposals, _approvals, _runs, _events)
             .DecideAsync(proposal!.Id, ApprovalDecisionKind.Approve, proposal.DiffHash, "reviewer@example.com");
+    }
+
+    [Fact]
+    public async Task BaselineRejectsSearchEvenWhenTheProviderRequestsIt()
+    {
+        var (orchestrator, capabilities) = Build(true, agent: ScriptedAgent.ThatDeclinesAfterLooking());
+        var run = SeedRun();
+        run.ToolsEnabled = false;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => orchestrator.ExecuteUntilApprovalAsync(run.Id));
+        Assert.Empty(capabilities.Invocations);
+    }
+
+    [Fact]
+    public async Task SearchReplyIsGroupedWithTheOriginalToolId()
+    {
+        var agent = ScriptedAgent.ThatDeclinesAfterLooking();
+        var (orchestrator, _) = Build(true, agent: agent);
+        await orchestrator.ExecuteUntilApprovalAsync(SeedRun().Id);
+        var request = Assert.Single(agent.LastMessages[^2].Calls);
+        var reply = Assert.Single(agent.LastMessages[^1].Replies);
+        Assert.Equal(request.Id, reply.CallId);
+        Assert.Equal("search_code", request.Name);
+    }
+
+    [Fact]
+    public async Task RevisionRetainsTheTaskDiffAndTestOutput()
+    {
+        var agent = ScriptedAgent.ThatProposes();
+        var (orchestrator, _) = Build(false, agent: agent);
+        var run = SeedRun();
+        await orchestrator.ExecuteUntilApprovalAsync(run.Id);
+        await ApproveCurrentAsync(run);
+        await orchestrator.ApplyAndTestAsync(run.Id);
+        Assert.Equal(run.TaskDescription, agent.LastMessages[0].Text);
+        Assert.Contains("--- a", agent.LastMessages[^1].Text);
+        Assert.Contains("scripted", agent.LastMessages[^1].Text);
+    }
+
+    [Fact]
+    public async Task FixedContextPersistsAcrossApprovalsAndClearsAtTermination()
+    {
+        var agent = ScriptedAgent.ThatProposes();
+        var (orchestrator, _) = Build(false, maxRevisions: 1, agent: agent);
+        var run = SeedRun();
+        run.ToolsEnabled = false;
+        await orchestrator.ExecuteUntilApprovalAsync(run.Id);
+        var firstCharge = run.ContextCharactersUsed;
+        Assert.Equal("initial excerpts".Length, firstCharge);
+        await ApproveCurrentAsync(run);
+        await orchestrator.ApplyAndTestAsync(run.Id);
+        Assert.Equal("initial excerpts", agent.LastMessages[0].Text);
+        Assert.True(run.ContextCharactersUsed > firstCharge);
+        await ApproveCurrentAsync(run);
+        await orchestrator.ApplyAndTestAsync(run.Id);
+        Assert.Null(run.BaselineExcerpts);
     }
 
     [Fact]

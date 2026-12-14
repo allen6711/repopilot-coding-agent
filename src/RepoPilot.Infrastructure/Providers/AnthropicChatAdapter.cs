@@ -159,11 +159,42 @@ public sealed class AnthropicChatAdapter : IChatProviderAdapter
         };
     }
 
-    private static MessageParam ToSdkMessage(ChatMessage message) => new()
+    internal static MessageParam ToSdkMessage(ChatMessage message)
     {
-        Role = message.Role == ChatRole.User ? Role.User : Role.Assistant,
-        Content = message.Text,
-    };
+        if (message.Calls.Count == 0 && message.Replies.Count == 0)
+        {
+            return new MessageParam
+            {
+                Role = message.Role == ChatRole.User ? Role.User : Role.Assistant,
+                Content = message.Text,
+            };
+        }
+
+        var blocks = new List<ContentBlockParam>();
+        if (message.Text.Length > 0)
+        {
+            blocks.Add(new TextBlockParam { Text = message.Text });
+        }
+        foreach (var call in message.Calls)
+        {
+            blocks.Add(new ToolUseBlockParam
+            {
+                ID = call.Id,
+                Name = call.Name,
+                Input = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(call.ArgumentsJson)
+                    ?? throw new JsonException("Missing tool input."),
+            });
+        }
+        foreach (var reply in message.Replies)
+        {
+            blocks.Add(new ToolResultBlockParam { ToolUseID = reply.CallId, Content = reply.Content });
+        }
+        return new MessageParam
+        {
+            Role = message.Role == ChatRole.User ? Role.User : Role.Assistant,
+            Content = blocks,
+        };
+    }
 
     /// <summary>
     /// Converts a capability's JSON Schema into the SDK's typed shape.

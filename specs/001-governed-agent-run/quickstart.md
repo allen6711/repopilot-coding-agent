@@ -1,150 +1,107 @@
-# Quickstart & Validation Guide: Governed Agent Run
+# Run and verify RepoPilot
 
-**Feature**: 001-governed-agent-run | **Date**: 2026-08-10
-
-This is a run-and-verify guide, not an implementation guide. Each scenario below maps to a user story
-or success criterion in [spec.md](./spec.md) and states the expected observable outcome. Entity
-shapes are in [data-model.md](./data-model.md); request and response shapes are in
-[contracts/rest-api.yaml](./contracts/rest-api.yaml).
-
----
+Use a dedicated development machine and the two synthetic fixtures. The host has Docker
+access, the local API has no authentication and the reviewer name is supplied by the client.
+See the [architecture](../../docs/architecture.md), [API contract](contracts/rest-api.yaml)
+and [requirements](spec.md) for the trust boundaries and expected behavior.
 
 ## Prerequisites
 
-| Requirement | Notes |
-|---|---|
-| .NET 10 SDK | `dotnet --version` reports 10.x |
-| Node.js 22+ and pnpm | For `web/repopilot-ui` |
-| Docker Engine | The API needs daemon access to create sandbox containers |
-| PostgreSQL 17+ with pgvector 0.8+ | Provided by `docker-compose.yml` |
-| Chat provider credential | `REPOPILOT__ChatProvider__ApiKey` (default adapter targets Claude) |
-
-The embedding provider defaults to a local in-process model, so no second credential is needed for
-development or evaluation.
+Use .NET SDK 10, Node.js 22, pnpm 10, Docker with Linux containers, Compose v2, curl and jq.
+For a credential-free experiment, start with the [retrieval replay](../../README.md#reproduce-retrieval).
+The following interactive setup is separate. Run all commands from the checkout root.
 
 ## Setup
 
+Use a new local development database. The API applies startup recovery and marks interrupted
+runs failed. Keep database files and workspaces private. The default credentials in Compose
+are for an isolated local instance only. Set `ConnectionStrings__RepoPilot` for both EF and
+the API if you change the database endpoint. Leave `REPOPILOT_CONNECTION_STRING` unset to
+avoid a different design-time connection.
+
 ```bash
-# 1. Start PostgreSQL with pgvector and the OTel collector
-docker compose up -d postgres otel-collector
-
-# 2. Apply migrations
-dotnet ef database update --project src/RepoPilot.Infrastructure --startup-project src/RepoPilot.Api
-
-# 3. Build the fixture sandbox images (dependencies are baked in; the sandbox has no network)
+docker compose up -d --wait postgres
+dotnet restore RepoPilot.slnx
+dotnet build RepoPilot.slnx --no-restore
+dotnet tool install dotnet-ef --version 10.0.11 --tool-path .repopilot/tools
+.repopilot/tools/dotnet-ef database update --project src/RepoPilot.Infrastructure --startup-project src/RepoPilot.Api
 docker build -f sandbox/Dockerfile.dotnet -t repopilot/fixture-dotnet:1 .
-
-# 4. Start the API
-dotnet run --project src/RepoPilot.Api
-
-# 5. Start the UI
-pnpm --dir web/repopilot-ui install && pnpm --dir web/repopilot-ui dev
+pnpm --dir web/repopilot-ui install --frozen-lockfile
 ```
 
-Configuration worth knowing before the scenarios below:
+For a live proposal, inject `RepoPilot__ChatProvider__ApiKey` and
+`RepoPilot__ChatProvider__ModelId` from your local secret manager into the API process.
+Use a model available to the account. Live calls can transmit excerpts and incur charges.
+The model adapter is unnecessary for indexing or searching. Keep keys out of tracked
+settings, browser variables, shell history and benchmark reports.
 
-| Setting | Default | Why it matters |
-|---|---|---|
-| `RepoPilot:Workspace:Root` | `./.workspace` | Working copies live at `{root}/runs/{runId}` |
-| `RepoPilot:Runs:MaxConcurrent` | `4` | Runs beyond this queue; awaiting-approval runs hold no slot |
-| `RepoPilot:Retrieval:ContextBudgetChars` | `60000` | Per-run cap on retrieved content |
-| `RepoPilot:Indexing:MaxFileBytes` | `262144` | Files above this are excluded and counted |
-| `RepoPilot:AllowedRepositories` | fixture slugs | Anything outside this set is refused at registration |
-
----
-
-## Scenario 1 — Register and index a fixture (User Story 2)
+Start the API in one terminal.
 
 ```bash
-# Register
-curl -sX POST localhost:8080/api/repositories \
-  -H 'content-type: application/json' \
-  -d '{"slug":"sample-dotnet-api"}'
-
-# Index (full rebuild, atomic swap)
-curl -sX POST localhost:8080/api/repositories/$REPO_ID/index
-
-# Poll until indexingStatus is "indexed"
-curl -s localhost:8080/api/repositories/$REPO_ID
+dotnet run --project src/RepoPilot.Api --no-build --launch-profile http
 ```
 
-**Expected**
-
-- Registration returns `201`; a slug outside the allowed set returns `422` and creates nothing
-  (FR-001).
-- When indexing completes, `includedFileCount` and `excludedFileCount` are both reported, and
-  `exclusionBreakdown` attributes exclusions to `binary`, `size`, `denylisted_dir`, `secret_pattern`,
-  or `secret_content` (FR-003).
-- Searching for a string that only occurs inside `node_modules/`, a `.env` file, or a file above the
-  size limit returns no results (FR-002, acceptance scenario 2).
+In another terminal, check health and start the UI. Open the local URL printed by Vite.
 
 ```bash
-# Exact identifier lookup returns the defining file with a line range
-curl -s "localhost:8080/api/repositories/$REPO_ID/search?q=OrderLookupService&limit=5"
+curl -fsS http://localhost:8080/health
+pnpm --dir web/repopilot-ui dev
 ```
 
-**Expected**: at least one result whose `relativePath` is the defining file, with `startLine`,
-`endLine`, and `score` populated (FR-004, FR-005, acceptance scenario 3).
+## Scenario 1 — Register and index both fixtures
 
-**Re-index determinism**
+Use a third terminal. The index endpoint completes the rebuild before returning.
+Registration is idempotent in this example because it looks up existing slugs first.
 
 ```bash
-curl -sX POST localhost:8080/api/repositories/$REPO_ID/index
-curl -s "localhost:8080/api/repositories/$REPO_ID/search?q=OrderLookupService&limit=5"
+API=http://localhost:8080/api
+for slug in sample-dotnet-api sample-dotnet-billing; do
+  id=$(curl -fsS "$API/repositories" | jq -r --arg slug "$slug" '.[] | select(.slug == $slug) | .id')
+  if [ -z "$id" ]; then
+    id=$(curl -fsS "$API/repositories" -H 'Content-Type: application/json' \
+      -d "$(jq -nc --arg slug "$slug" '{slug:$slug}')" | jq -er .id)
+  fi
+  curl -fsS -X POST "$API/repositories/$id/index" | jq .
+  if [ "$slug" = sample-dotnet-api ]; then REPO_ID=$id; fi
+done
+curl -fsS "$API/repositories/$REPO_ID/search?q=OrderLookupService&limit=5" | jq .
 ```
 
-**Expected**: results reflect current content with no duplicated entries, and any search issued
-during the rebuild still returns results from the previous index (FR-003a, acceptance scenario 4).
+Expect file counts for each fixture and a ranked list of excerpts with source locations.
+The endpoint accepts a registered repository ID, never an arbitrary disk path.
 
----
+## Scenario 2 — Propose, review and verify a patch
 
-## Scenario 2 — Approve a change and see it tested (User Story 1, P1)
-
-This is the minimum releasable slice; it must pass end to end before anything else matters.
+With credentials configured, use the same third terminal to request a proposal. Without a
+provider key, run the [scripted end-to-end test](../../tests/e2e/RepoPilot.E2ETests/SeededTaskFlowTests.cs)
+using the commands in the [README](../../README.md#build-and-test).
 
 ```bash
-# Start a run
-RUN=$(curl -sX POST localhost:8080/api/runs \
-  -H 'content-type: application/json' \
-  -d "{\"repositoryId\":\"$REPO_ID\",\"seededTaskId\":\"bugfix-null-guard-01\"}" | jq -r .id)
-
-# Watch it live
-curl -sN localhost:8080/api/runs/$RUN/events
+RUN=$(curl -fsS "$API/runs" -H 'Content-Type: application/json' \
+  -d "$(jq -nc --arg id "$REPO_ID" '{repositoryId:$id,seededTaskId:"bugfix-null-guard-01"}')" | jq -er .id)
+curl -fsS "$API/runs/$RUN" | jq .
 ```
 
-**Expected while running** (User Story 3): `stage_changed` frames arrive in order, `tool_call` frames
-name each capability with timing and status, and a `plan_produced` frame carries the short plan
-before any proposal exists (FR-010, FR-027).
+Follow events in the UI. At `awaiting_approval`, inspect the proposal and the complete diff.
+The registered fixture should still be unchanged. Keep the proposal and hash together.
 
 ```bash
-# Read the proposal
-curl -s localhost:8080/api/runs/$RUN/proposal
+PROPOSAL=$(curl -fsS "$API/runs/$RUN/proposal")
+printf '%s\n' "$PROPOSAL" | jq -r '.unifiedDiff'
+git status --porcelain -- evals/fixtures/sample-dotnet-api
 ```
 
-**Expected**: `affectedPaths`, the full `unifiedDiff`, and a `diffHash` — everything needed to decide
-without leaving the review view (FR-011, SC-004). At this moment the fixture directory and the
-working copy are both unchanged (acceptance scenario 1, Principle I).
-
-Verify that nothing was written. The working copy exists from the start of the run (FR-024a), so the
-check is that it still matches the fixture, not that it is absent:
+Use the UI to approve only after reviewing the patch. The API equivalent below submits
+a decision for the exact hash displayed above. Execute it only if you intend to approve.
 
 ```bash
-git status --porcelain evals/fixtures/sample-dotnet-api    # fixture untouched — expect empty
-diff -r evals/fixtures/sample-dotnet-api .workspace/runs/$RUN   # expect no differences
+curl -fsS "$API/runs/$RUN/approval" -H 'Content-Type: application/json' -H 'X-Actor: local-reviewer' \
+  -d "$(printf '%s' "$PROPOSAL" | jq -ec '{proposalId:.id,decision:"approve",diffHash:.diffHash}')" | jq .
 ```
 
-```bash
-# Approve, echoing back the hash that was shown
-curl -sX POST localhost:8080/api/runs/$RUN/approval \
-  -H 'content-type: application/json' -H "X-Actor: $USER" \
-  -d "{\"proposalId\":\"$PROPOSAL_ID\",\"decision\":\"approve\",\"diffHash\":\"$DIFF_HASH\"}"
-```
-
-**Expected after approval**: stage advances to `applying`, then `testing`, then a terminal outcome.
-`GET /api/runs/$RUN/tests` returns pass/fail with output and duration; `GET /api/runs/$RUN/diff`
-returns the final diff (acceptance scenario 2, FR-028).
-
----
+Check `GET /api/runs/{id}/tests` and the UI. On failure the agent may propose up to two
+revisions, each with a new decision. A terminal run releases its copy. Its events, diff and
+test output remain in the database.
 
 ## Scenario 3 — Rejection writes nothing (User Story 1, acceptance scenario 3)
 
@@ -153,7 +110,7 @@ Start a second run, wait for `awaiting_approval`, then reject.
 **Expected**
 
 - Run ends with `terminalOutcome: "rejected"`.
-- No file anywhere is modified — re-run the two `git status` / `ls` checks above (FR-017).
+- The registered fixture remains unchanged. Repeat the Git status check (FR-017).
 - The decision is recorded with actor, timestamp, run, and diff hash (FR-019).
 - The working copy, if one existed, is gone (FR-026a).
 
@@ -168,7 +125,7 @@ Start a second run, wait for `awaiting_approval`, then reject.
 | A second reviewer decides an already-decided proposal | `409`; the single-reviewer assumption is enforced, not assumed (FR-018) |
 | `POST /approval` with a `diffHash` that does not match the stored proposal | `422`, nothing applied (FR-020a) |
 | `POST /approval` or `POST /cancel` with no `X-Actor` header | `422`; no decision record is written (FR-015a, SC-015) |
-| `POST /approval` requesting programmatic mode on an interactive run | `422` (FR-015b) |
+| Request programmatic approval through the review API | The endpoint binds the decision to interactive mode. A caller cannot select another mode. |
 | Directly invoking apply for a proposal with no approval row (integration test) | Refused with `approval_required`; no file handle is opened (FR-014) |
 | A proposal entry whose path escapes the working copy | Rejected before any file is touched, recorded as a refused action, and the run reports the violation rather than skipping it (FR-024, FR-024c, SC-010) |
 | A fixture containing a symlink pointing outside the workspace | Reads through it are refused (FR-024b) |
@@ -203,7 +160,7 @@ With `MaxConcurrent = 4`:
 2. Let one run reach `awaiting_approval` and leave it there. A queued run starts immediately — the
    waiting run holds no slot.
 3. Measure start-of-run to first `proposal_created` event on a seeded task while at or below the
-   limit. **Expected: under 3 minutes** (SC-003).
+   limit. This is a server-side proxy. Track the time until the diff is visible separately for SC-003.
 
 ---
 
@@ -226,80 +183,32 @@ final diff, and test output are all recoverable with the API stopped and the wor
 
 ---
 
-## Scenario 8 — Evaluation (User Story 4)
+## Scenario 8 — Evaluation
+
+The [benchmark guide](../../docs/retrieval.md) covers clean retrieval and unchanged controls.
+For an existing database, use the following command after indexing both fixtures. The DLL
+runs from the repository root so that relative task paths resolve correctly.
 
 ```bash
-dotnet run --project src/RepoPilot.Evals -- --output evals/results/$(date +%Y%m%d-%H%M).json
+mkdir -p artifacts
+dotnet src/RepoPilot.Evals/bin/Debug/net10.0/RepoPilot.Evals.dll \
+  --retrieval-only --output "artifacts/retrieval-$(date -u +%Y%m%d-%H%M%S).json"
 ```
 
-**Expected**
-
-- At least 30 committed tasks are executed, each twice — retrieval-only baseline and tool-enabled
-  (FR-031, FR-033).
-- The report contains Recall@5, completion rate for both modes, approval coverage, tool success rate,
-  average tool calls per completed task, and latency percentiles (FR-032).
-- Approval coverage is exactly `1.0`; anything lower sets `flagged: true` and the evaluation fails
-  rather than reporting a number (FR-034, SC-001).
-- Running it twice against unchanged fixtures, without re-indexing, produces **identical** retrieval
-  metrics (SC-007).
-- Reference patches are never read during a run — verify by asserting no `read_file` event in any
-  evaluation run resolves a path under `evals/tasks/_reference/` (FR-035).
-
----
+A paired run uses the same harness with model access and evaluation-only programmatic
+decisions. It can make many paid provider requests. Keep that path out of release testing
+until [the approval policy and grader controls](checklists/acceptance.md#before-release)
+are resolved. An incomplete pass cannot substantiate a completion rate.
 
 ## Test suite
 
+Follow the [build and test commands](../../README.md#build-and-test). The automated checks
+cover scripted success, rejection, revision, cancellation, database migrations and Docker.
+The scenarios above describe expected behavior. A release needs evidence collected on its
+own revision.
+
+Stop the UI and API with Ctrl-C. Stop the development database without deleting data.
+
 ```bash
-dotnet test RepoPilot.slnx           # everything (Testcontainers starts Postgres; Docker required)
-pnpm --dir web/repopilot-ui test     # UI units
-
-# Or one suite at a time. `dotnet test <directory>` is not a supported form —
-# it looks for a project in the working directory and fails with MSB1003.
-dotnet test tests/unit/RepoPilot.UnitTests/RepoPilot.UnitTests.csproj
-dotnet test tests/integration/RepoPilot.IntegrationTests/RepoPilot.IntegrationTests.csproj
-dotnet test tests/e2e/RepoPilot.E2ETests/RepoPilot.E2ETests.csproj   # seeded task: create → approve → apply → test → result
+docker compose stop postgres
 ```
-
-The mandatory coverage areas from the constitution, and where each is verified:
-
-| Area | Location |
-|---|---|
-| Path allow-list validation | `tests/unit` — `PathGuard` |
-| File-size and context-size limits | `tests/unit` + `tests/integration` — tool invoker |
-| Run-state transitions | `tests/unit` — exhaustive over every (stage, trigger) pair |
-| Approval required before apply | `tests/integration` |
-| Rejected approval never applies a patch | `tests/integration` |
-| Tool-call audit records | `tests/integration` — including the throwing-capability case |
-| Retrieval filtering and exclusions | `tests/integration` — pgvector container |
-| Diff parsing and validation | `tests/unit` — proposal validation and diff hash canonicalization |
-| Allowed test-command enforcement | `tests/integration` |
-| Docker sandbox timeout behavior | `tests/integration` — sandbox runner |
-| Evaluation metric calculation | `tests/unit` |
-| End-to-end seeded task | `tests/e2e` |
-
-Added by the governance checklist remediation:
-
-| Area | Location |
-|---|---|
-| Symlink escape from inside a fixture | `tests/integration` — path guard |
-| Refused access recorded as a countable failed action | `tests/integration` |
-| Actor identity required on decisions and cancellations | `tests/integration` |
-| Programmatic approval refused on interactive runs | `tests/integration` |
-| Secret redaction of sandbox output before storage, display, and model context | `tests/unit` + `tests/integration` |
-| Proposal size caps refused at creation | `tests/unit` |
-| Atomic apply — interruption leaves the pre-apply state | `tests/integration` |
-| Restart recovery — non-terminal runs failed, copies and containers swept | `tests/integration` |
-| Repository content treated as data, not instruction | `tests/integration` — adversarial fixture |
-
----
-
-## Troubleshooting
-
-| Symptom | Likely cause |
-|---|---|
-| `repository_not_indexed` when starting a run | Index never built, or the fixture has zero indexable files — runs against an empty fixture are refused by design |
-| Tests fail with network errors inside the sandbox | Dependencies were not baked into the fixture image; the sandbox runs with `--network none` and that is not configurable |
-| `command_not_allowed` | The command name is missing from `repopilot.fixture.json`; add it there, not at the call site |
-| SSE stream shows nothing | Check `Accept: text/event-stream`; a proxy buffering responses will defeat the 2-second target |
-| Retrieval metrics differ between evaluation runs | Something re-indexed between them — check `activeIndexVersion` and the pinned `embedding_model_id` |
-| Working copies accumulating under `.workspace/runs/` | The startup sweep did not run, or runs are stuck non-terminal; SC-012 asserts zero remain for terminal runs |

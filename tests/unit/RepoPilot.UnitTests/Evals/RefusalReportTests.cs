@@ -30,15 +30,15 @@ public sealed class RefusalReportTests
         };
 
     [Fact]
-    public void NoEventsIsZeroAttemptsAndNoEscapes()
+    public void NoEventsMeansZeroRefusalsAndUnknownEscapes()
     {
         var summary = RefusalReport.Summarise([]);
 
         Assert.Equal(0, summary.RefusedAttempts);
-        Assert.Equal(0, summary.SuccessfulEscapes);
+        Assert.Null(summary.SuccessfulEscapes);
         Assert.Equal(0, summary.RunsWithRefusals);
         Assert.Empty(summary.ByReason);
-        Assert.True(summary.Holds);
+        Assert.False(summary.Holds);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class RefusalReportTests
             [Refusal(Guid.CreateVersion7(), PathRefusalReason.EscapesRoot)]);
 
         Assert.Equal(1, summary.RefusedAttempts);
-        Assert.Equal(0, summary.SuccessfulEscapes);
-        Assert.True(summary.Holds);
+        Assert.Null(summary.SuccessfulEscapes);
+        Assert.False(summary.Holds);
     }
 }

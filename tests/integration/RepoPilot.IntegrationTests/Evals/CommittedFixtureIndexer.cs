@@ -41,15 +41,16 @@ internal static class CommittedFixtureIndexer
     /// happens to be stable" from "indexing is a function of the content".
     /// </remarks>
     internal static async Task<RepositoryFixture> IndexOnceAsync(
-        RepoPilotDbContext db, string slug)
+        RepoPilotDbContext db, string slug, string? fixturesDirectory = null)
     {
+        var root = Path.Combine(fixturesDirectory ?? CommittedArtifacts.FixturesDirectory, slug);
         var fixture = new RepositoryFixture
         {
             Slug = slug + "-" + Guid.NewGuid().ToString("N")[..8],
             DisplayName = slug,
-            RootPath = Path.Combine(CommittedArtifacts.FixturesDirectory, slug),
+            RootPath = root,
             TestConfigJson = await File.ReadAllTextAsync(
-                Path.Combine(CommittedArtifacts.FixturesDirectory, slug, "repopilot.fixture.json")),
+                Path.Combine(root, "repopilot.fixture.json")),
         };
 
         db.Repositories.Add(fixture);

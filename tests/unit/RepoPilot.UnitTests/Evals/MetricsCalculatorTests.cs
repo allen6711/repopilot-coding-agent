@@ -25,7 +25,8 @@ public sealed class MetricsCalculatorTests
         bool applied = true,
         bool approved = true,
         int durationMs = 1_000) =>
-        new(taskId, mode, retrieved, completed, toolCalls, toolFailures, applied, approved, durationMs);
+        new(taskId, mode, retrieved, completed, toolCalls, toolFailures,
+            new ApplicationAudit(applied ? 1 : 0, applied && approved ? 1 : 0), durationMs);
 
     [Fact]
     public void NoMeasurementsProducesNoRates()
@@ -81,6 +82,14 @@ public sealed class MetricsCalculatorTests
 
         Assert.Equal(0.75m, metrics.CompletionRateToolEnabled);
         Assert.Equal(0.25m, metrics.CompletionRateBaseline);
+    }
+
+    [Fact]
+    public void OneMissedRevisionCountsAsOneUnmatchedWrite()
+    {
+        var run = Measurement("task-1") with { Applications = new ApplicationAudit(2, 1) };
+        var metrics = MetricsCalculator.Calculate([run, Measurement("task-2")]);
+        Assert.Equal(0.6667m, metrics.ApprovalCoverage);
     }
 
     [Fact]
@@ -279,14 +288,11 @@ public sealed class ApprovalCoverageGateTests
     }
 
     [Fact]
-    public void AnEvaluationThatAppliedNothingIsNotFlagged()
+    public void AnEvaluationThatAppliedNothingCannotCertifyCoverage()
     {
-        // Nothing was written, so there is nothing the approval gate failed to
-        // cover. That is a completion problem, and reporting it as a governance
-        // failure would send the reader to the wrong place.
         var verdict = ApprovalCoverageGate.Judge(coverage: null, appliedChangeCount: 0);
-
-        Assert.False(verdict.Flagged);
+        Assert.True(verdict.Flagged);
+        Assert.Contains("unmeasured", verdict.Detail);
     }
 
     [Fact]

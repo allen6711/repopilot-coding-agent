@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using RepoPilot.Domain.Entities;
 using RepoPilot.Domain.Runs;
+using RepoPilot.Evals.Metrics;
 using Xunit;
 
 namespace RepoPilot.E2ETests;
@@ -26,6 +27,31 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     [RequiresSandboxImageFact]
+    public async Task InvalidSeededRequestsLeaveNoRun()
+    {
+        using var client = host.CreateClient();
+        await using var db = host.CreateContext();
+        var before = await db.Runs.CountAsync();
+        foreach (var (id, text) in new[]
+        {
+            ("unknown-id", ""),
+            ("apibehavior-statement-window-06", ""),
+            ("bugfix-null-guard-01", "A different task"),
+            ("", " "),
+        })
+        {
+            using var response = await client.PostAsJsonAsync("/api/runs", new
+            {
+                repositoryId = host.RepositoryId,
+                seededTaskId = id,
+                taskDescription = text,
+            });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        }
+        Assert.Equal(before, await db.Runs.CountAsync());
+    }
+
+    [RequiresSandboxImageFact]
     public async Task ASeededTaskRunsFromCreationToAVerifiedResult()
     {
 
@@ -37,9 +63,6 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
         {
             repositoryId = host.RepositoryId,
             seededTaskId = "bugfix-null-guard-01",
-            taskDescription =
-                "OrderLookupService.Lookup throws when an order has no shipping address. " +
-                "Add the missing guard.",
         });
 
         Assert.Equal(HttpStatusCode.Accepted, created.StatusCode);
@@ -102,6 +125,11 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
         // 6. The record supports every claim above -----------------------------
         await using var db = host.CreateContext();
 
+        var stored = await db.Runs.SingleAsync(r => r.Id == runId);
+        Assert.StartsWith("Looking up an order", stored.TaskDescription);
+        Assert.Equal("unit", stored.VerifyCommandName);
+        Assert.Equal(ApprovalMode.Interactive, stored.ApprovalMode);
+
         var approval = await db.ApprovalDecisions.SingleAsync(a => a.RunId == runId);
         Assert.Equal(Actor, approval.DecidedBy);
 
@@ -111,6 +139,9 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
         var storedProposal = await db.ChangeProposals.SingleAsync(p => p.RunId == runId);
         Assert.Equal(storedProposal.DiffHash, approval.DiffHash);
         Assert.Equal(diffHash, approval.DiffHash);
+        var events = await db.RunEvents.Where(e => e.RunId == runId).ToListAsync();
+        Assert.Equal(new ApplicationAudit(1, 1), ApplicationAudit.Measure(
+            runId, stored.ApprovalMode, events, [(storedProposal, approval)]));
 
         // FR-026a, SC-012: the working copy is gone, while everything needed to
         // audit the run persists without it.
@@ -254,6 +285,15 @@ public sealed class SeededTaskFlowTests(RepoPilotHost host)
             if (run.GetProperty("terminalOutcome").ValueKind != JsonValueKind.Null)
             {
                 return run;
+            }
+
+            if (run.GetProperty("revisionAttempt").GetInt32() > 0)
+            {
+                // This scenario expects the first proposal to pass. A revision
+                // requires a separate decision and cannot finish on its own.
+                var tests = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runId}/tests", Json);
+                var output = tests[0].GetProperty("output").GetString() ?? "";
+                Assert.Fail($"Unexpected revision after the first test run. {output[..Math.Min(output.Length, 1500)]}");
             }
 
             await Task.Delay(500);
