@@ -1,0 +1,300 @@
+{
+  "apibehavior-bulk-lookup-01": {
+    "path": "src/Orders/OrderQueryService.cs",
+    "edits": [
+      {
+        "before": "            var order = _repository.Find(id);\n\n            if (order is not null)\n            {\n                found.Add(order);\n            }",
+        "after": "            found.Add(_repository.Find(id));"
+      }
+    ]
+  },
+  "apibehavior-invoice-status-04": {
+    "path": "src/Billing/InvoiceStatusReporter.cs",
+    "edits": [
+      {
+        "before": "return received >= invoiced ? InvoiceStatus.Paid : InvoiceStatus.Unpaid;",
+        "after": "if (received > invoiced) return InvoiceStatus.Overpaid;\n        if (received == invoiced) return InvoiceStatus.Paid;\n        return received == 0m ? InvoiceStatus.Unpaid : InvoiceStatus.PartiallyPaid;"
+      }
+    ]
+  },
+  "apibehavior-page-size-cap-02": {
+    "path": "src/Orders/OrderPaging.cs",
+    "edits": [
+      {
+        "before": "DefaultSize : size.Value;",
+        "after": "DefaultSize : Math.Min(size.Value, MaxSize);"
+      }
+    ]
+  },
+  "apibehavior-partial-refund-05": {
+    "path": "src/Billing/RefundProcessor.cs",
+    "edits": [
+      {
+        "before": "if (Refunded > 0m)",
+        "after": "if (requested > ChargedAmount - Refunded)"
+      },
+      {
+        "before": "This charge has already been refunded.",
+        "after": "Refund exceeds the remaining charge."
+      },
+      {
+        "before": "Refunded = ChargedAmount;",
+        "after": "Refunded += requested;"
+      },
+      {
+        "before": "return ChargedAmount;",
+        "after": "return requested;"
+      }
+    ]
+  },
+  "apibehavior-sort-order-03": {
+    "path": "src/Orders/OrderSorter.cs",
+    "edits": [
+      {
+        "before": "orders.OrderBy(o => o.PlacedOn)",
+        "after": "orders.OrderByDescending(o => o.PlacedOn)"
+      }
+    ]
+  },
+  "apibehavior-statement-window-06": {
+    "path": "src/Billing/StatementPeriod.cs",
+    "edits": [
+      {
+        "before": "End.DayNumber - Start.DayNumber;",
+        "after": "End.DayNumber - Start.DayNumber + 1;"
+      },
+      {
+        "before": "date < End;",
+        "after": "date <= End;"
+      }
+    ]
+  },
+  "bugfix-discount-rounding-02": {
+    "path": "src/Orders/DiscountCalculator.cs",
+    "edits": [
+      {
+        "before": "Math.Round(discounted, 2);",
+        "after": "Math.Round(discounted, 2, MidpointRounding.AwayFromZero);"
+      }
+    ]
+  },
+  "bugfix-invoice-numbering-07": {
+    "path": "src/Billing/InvoiceNumberAllocator.cs",
+    "edits": [
+      {
+        "before": "{_last++:D5}",
+        "after": "{++_last:D5}"
+      }
+    ]
+  },
+  "bugfix-null-guard-01": {
+    "path": "src/Orders/OrderLookupService.cs",
+    "edits": [
+      {
+        "before": "order.ShippingAddress.City,",
+        "after": "order.ShippingAddress?.City,"
+      },
+      {
+        "before": "order.ShippingAddress.PostalCode,",
+        "after": "order.ShippingAddress?.PostalCode,"
+      }
+    ]
+  },
+  "bugfix-order-total-04": {
+    "path": "src/Orders/OrderTotals.cs",
+    "edits": [
+      {
+        "before": "i < items.Count - 1",
+        "after": "i < items.Count"
+      }
+    ]
+  },
+  "bugfix-proration-span-05": {
+    "path": "src/Billing/ProrationCalculator.cs",
+    "edits": [
+      {
+        "before": "activeTo.DayNumber - activeFrom.DayNumber;",
+        "after": "activeTo.DayNumber - activeFrom.DayNumber + 1;"
+      }
+    ]
+  },
+  "bugfix-retry-exhaustion-08": {
+    "path": "src/Billing/PaymentRetryPolicy.cs",
+    "edits": [
+      {
+        "before": "_ => 0,",
+        "after": "_ => null,"
+      }
+    ]
+  },
+  "bugfix-status-transition-03": {
+    "path": "src/Orders/OrderStatusMachine.cs",
+    "edits": [
+      {
+        "before": "from is OrderStatus.Paid or OrderStatus.Cancelled",
+        "after": "from is OrderStatus.Paid"
+      },
+      {
+        "before": "from is not OrderStatus.Shipped",
+        "after": "from is OrderStatus.Placed or OrderStatus.Paid"
+      }
+    ]
+  },
+  "bugfix-tax-exemption-06": {
+    "path": "src/Billing/TaxCalculator.cs",
+    "edits": [
+      {
+        "before": "return amount + tax;",
+        "after": "return isExempt ? amount : amount + tax;"
+      }
+    ]
+  },
+  "refactor-duplicate-projection-01": {
+    "path": "src/Orders/OrderProjection.cs",
+    "edits": [
+      {
+        "before": "            var city = order.ShippingAddress is null ? null : order.ShippingAddress.City;\n            var postalCode = order.ShippingAddress is null ? null : order.ShippingAddress.PostalCode;\n\n            views.Add(new OrderView(\n                order.Id,\n                order.CustomerName,\n                city,\n                postalCode,\n                order.TotalAmount));\n        }\n\n        return views;\n    }\n}",
+        "after": "            views.Add(ForDetail(order));\n        }\n        return views;\n    }\n}"
+      }
+    ]
+  },
+  "refactor-fee-table-04": {
+    "path": "src/Billing/FeeSchedule.cs",
+    "edits": [
+      {
+        "before": "        if (method == PaymentMethod.Card && !isInternational)\n        {\n            return Math.Round(amount * 0.014m + 0.20m, 2, MidpointRounding.AwayFromZero);\n        }\n\n        if (method == PaymentMethod.Card && isInternational)\n        {\n            return Math.Round(amount * 0.029m + 0.20m, 2, MidpointRounding.AwayFromZero);\n        }\n\n        if (method == PaymentMethod.DirectDebit && !isInternational)\n        {\n            return Math.Round(amount * 0.010m + 0.20m, 2, MidpointRounding.AwayFromZero);\n        }\n\n        if (method == PaymentMethod.DirectDebit && isInternational)\n        {\n            return Math.Round(amount * 0.020m + 0.20m, 2, MidpointRounding.AwayFromZero);\n        }\n\n        if (method == PaymentMethod.BankTransfer && !isInternational)\n        {\n            return Math.Round(amount * 0.000m + 0.20m, 2, MidpointRounding.AwayFromZero);\n        }\n\n        return Math.Round(amount * 0.015m + 0.20m, 2, MidpointRounding.AwayFromZero);\n    }\n}",
+        "after": "        var rate = (method, isInternational) switch\n        {\n            (PaymentMethod.Card, false) => 0.014m,\n            (PaymentMethod.Card, true) => 0.029m,\n            (PaymentMethod.DirectDebit, false) => 0.010m,\n            (PaymentMethod.DirectDebit, true) => 0.020m,\n            (PaymentMethod.BankTransfer, false) => 0m,\n            _ => 0.015m,\n        };\n        return Math.Round(amount * rate + 0.20m, 2, MidpointRounding.AwayFromZero);\n    }\n}"
+      }
+    ]
+  },
+  "refactor-magic-numbers-03": {
+    "path": "src/Orders/LoyaltyTiers.cs",
+    "edits": [
+      {
+        "before": "    public static int PointsFor(decimal annualSpend, decimal orderTotal)\n    {\n        if (annualSpend >= 5000m)\n        {\n            return (int)(orderTotal * 3);\n        }\n\n        if (annualSpend >= 1500m)\n        {\n            return (int)(orderTotal * 2);\n        }\n\n        if (annualSpend >= 250m)\n        {\n            return (int)(orderTotal * 1);\n        }\n\n        return 0;\n    }\n}",
+        "after": "    public static int PointsFor(decimal annualSpend, decimal orderTotal) =>\n        (int)(orderTotal * PointsPerPound(For(annualSpend)));\n}"
+      }
+    ]
+  },
+  "refactor-nested-conditionals-02": {
+    "path": "src/Orders/ShippingCostRules.cs",
+    "edits": [
+      {
+        "before": "        if (speed == ShippingSpeed.Standard)\n        {\n            if (isMember)\n            {\n                return 0m;\n            }\n            else\n            {\n                if (orderTotal >= 50m)\n                {\n                    return 0m;\n                }\n                else\n                {\n                    return 4.99m;\n                }\n            }\n        }\n        else\n        {\n            if (isMember)\n            {\n                if (orderTotal >= 50m)\n                {\n                    return 0m;\n                }\n                else\n                {\n                    return 4.99m;\n                }\n            }\n            else\n            {\n                if (orderTotal >= 50m)\n                {\n                    return 4.99m;\n                }\n                else\n                {\n                    return 9.99m;\n                }\n            }\n        }\n    }\n}",
+        "after": "        var qualifies = orderTotal >= 50m;\n        if (speed == ShippingSpeed.Standard)\n        {\n            return isMember || qualifies ? 0m : 4.99m;\n        }\n        if (isMember) return qualifies ? 0m : 4.99m;\n        return qualifies ? 4.99m : 9.99m;\n    }\n}"
+      }
+    ]
+  },
+  "refactor-receipt-building-05": {
+    "path": "src/Billing/ReceiptFormatter.cs",
+    "edits": [
+      {
+        "before": "        var text = \"\";\n        var total = 0m;\n\n        for (var i = 0; i < lines.Count; i++)\n        {\n            var description = lines[i].Description;\n\n            if (description.Length > DescriptionWidth)\n            {\n                description = description.Substring(0, DescriptionWidth);\n            }\n\n            while (description.Length < DescriptionWidth)\n            {\n                description = description + \" \";\n            }\n\n            text = text + description + \" \" + currencyCode + \" \"\n                + lines[i].Amount.ToString(\"0.00\") + \"\\n\";\n\n            total = total + lines[i].Amount;\n        }\n\n        var totalLabel = \"TOTAL\";\n\n        while (totalLabel.Length < DescriptionWidth)\n        {\n            totalLabel = totalLabel + \" \";\n        }\n\n        text = text + totalLabel + \" \" + currencyCode + \" \" + total.ToString(\"0.00\") + \"\\n\";\n\n        return text;\n    }\n}",
+        "after": "        var text = new System.Text.StringBuilder();\n        var total = 0m;\n        foreach (var line in lines)\n        {\n            var name = line.Description;\n            if (name.Length > DescriptionWidth) name = name[..DescriptionWidth];\n            text.Append(name.PadRight(DescriptionWidth)).Append(' ').Append(currencyCode)\n                .Append(' ').Append(line.Amount.ToString(\"0.00\")).Append('\\n');\n            total += line.Amount;\n        }\n        text.Append(\"TOTAL\".PadRight(DescriptionWidth)).Append(' ').Append(currencyCode)\n            .Append(' ').Append(total.ToString(\"0.00\")).Append('\\n');\n        return text.ToString();\n    }\n}"
+      }
+    ]
+  },
+  "testwork-billing-cycle-expectation-04": {
+    "path": "tests/Billing.Tests/BillingCycleTests.cs",
+    "edits": [
+      {
+        "before": "new DateOnly(2026, 2, 27)",
+        "after": "new DateOnly(2026, 2, 28)"
+      }
+    ]
+  },
+  "testwork-credit-limit-boundary-05": {
+    "path": "tests/Billing.Tests/CreditLimitTests.cs",
+    "edits": [
+      {
+        "before": "\n}\n",
+        "after": "\n\n    [Fact]\n    public void ChargeCanBringTheBalanceExactlyToTheLimit()\n    {\n        Assert.True(CreditLimit.Allows(450m, 50m, 500m));\n    }\n}\n"
+      }
+    ]
+  },
+  "testwork-dunning-coverage-03": {
+    "path": "tests/Billing.Tests/DunningScheduleTests.cs",
+    "edits": [
+      {
+        "before": "\n}\n",
+        "after": "\n\n    [Fact]\n    public void NoticeAndSuspensionStartOnTheScheduledDays()\n    {\n        Assert.Equal(DunningAction.FinalNotice, DunningSchedule.ActionFor(15));\n        Assert.Equal(DunningAction.Suspend, DunningSchedule.ActionFor(30));\n    }\n}\n"
+      }
+    ]
+  },
+  "testwork-order-id-assertion-02": {
+    "path": "tests/Orders.Tests/OrderIdFormatterTests.cs",
+    "edits": [
+      {
+        "before": "\"ORD-0000042\"",
+        "after": "\"ORD-00000042\""
+      }
+    ]
+  },
+  "testwork-refund-boundary-01": {
+    "path": "tests/Orders.Tests/RefundPolicyTests.cs",
+    "edits": [
+      {
+        "before": "\n}\n",
+        "after": "\n\n    [Fact]\n    public void RefundWindowEndsAfterDayThirty()\n    {\n        Assert.True(RefundPolicy.IsRefundable(Delivered, Delivered.AddDays(30)));\n        Assert.False(RefundPolicy.IsRefundable(Delivered, Delivered.AddDays(31)));\n    }\n}\n"
+      }
+    ]
+  },
+  "validation-amount-precision-06": {
+    "path": "src/Billing/AmountValidator.cs",
+    "edits": [
+      {
+        "before": "if (amount < 0m)",
+        "after": "if (Math.Round(amount, Scale) != amount)\n        {\n            throw new ArgumentException(\"Whole cents are required.\", nameof(amount));\n        }\n\n        if (amount < 0m || amount > MaxAmount)"
+      },
+      {
+        "before": "A billable amount is not negative.",
+        "after": "Amount is outside the permitted range."
+      }
+    ]
+  },
+  "validation-card-expiry-04": {
+    "path": "src/Billing/CardExpiryValidator.cs",
+    "edits": [
+      {
+        "before": "if (year < today.Year",
+        "after": "if (month is < 1 or > 12) throw new ArgumentOutOfRangeException(nameof(month));\n        if (year > today.Year + MaxYearsAhead) throw new ArgumentOutOfRangeException(nameof(year));\n\n        if (year < today.Year"
+      }
+    ]
+  },
+  "validation-currency-code-05": {
+    "path": "src/Billing/CurrencyCodeValidator.cs",
+    "edits": [
+      {
+        "before": "if (code.Length == 0)",
+        "after": "if (code.Length != CodeLength || code.Any(c => c is < 'A' or > 'Z'))"
+      }
+    ]
+  },
+  "validation-customer-name-03": {
+    "path": "src/Orders/CustomerNameNormalizer.cs",
+    "edits": [
+      {
+        "before": "return name.Trim();",
+        "after": "var normalized = string.Join(' ', name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));\n        if (normalized.Length is 0 or > MaxLength)\n        {\n            throw new ArgumentException(\"Invalid customer name length.\", nameof(name));\n        }\n        return normalized;"
+      }
+    ]
+  },
+  "validation-postal-code-02": {
+    "path": "src/Orders/AddressValidator.cs",
+    "edits": [
+      {
+        "before": "if (string.IsNullOrWhiteSpace(address.PostalCode))",
+        "after": "if (string.IsNullOrWhiteSpace(address.PostalCode) ||\n            !System.Text.RegularExpressions.Regex.IsMatch(address.PostalCode, @\"\\A[A-Z]{1,2}[0-9]{1,2}[A-Z]?\\z\"))"
+      }
+    ]
+  },
+  "validation-quantity-bounds-01": {
+    "path": "src/Orders/LineItemValidator.cs",
+    "edits": [
+      {
+        "before": "if (string.IsNullOrWhiteSpace(item.Sku))",
+        "after": "if (item.Quantity is < MinQuantity or > MaxQuantity)\n        {\n            throw new ArgumentOutOfRangeException(nameof(item));\n        }\n        if (string.IsNullOrWhiteSpace(item.Sku))"
+      }
+    ]
+  }
+}

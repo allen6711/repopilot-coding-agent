@@ -4,7 +4,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RepoPilot.Agent.Hosting;
 using RepoPilot.Evals;
+using RepoPilot.Evals.Grading;
 using RepoPilot.Evals.Hosting;
+using RepoPilot.Evals.Tasks;
 using RepoPilot.Evals.Modes;
 
 // The evaluation CLI (FR-034).
@@ -59,6 +61,19 @@ await using var scope = host.Services.CreateAsyncScope();
 
 try
 {
+    if (args.Contains("--collect-controls"))
+    {
+        if (args.Length != 3 || args[0] != "--collect-controls" || args[1] != "--output" ||
+            string.IsNullOrWhiteSpace(reportPath))
+        {
+            Console.Error.WriteLine("Usage: --collect-controls --output <new directory>");
+            return 64;
+        }
+        var probe = scope.ServiceProvider.GetRequiredService<FixtureBaselineProbe>();
+        await new ControlRunner(probe).CollectAsync("evals", reportPath, stopping.Token);
+        return 0;
+    }
+
     if (retrievalOnly)
     {
         var retrieval = scope.ServiceProvider.GetRequiredService<RetrievalOnlyEvaluation>();

@@ -132,8 +132,8 @@ public sealed class EvaluationHarness(
             // between them, so a second measurement could only differ by noise.
             var (retrievalHit, _) = await RecallAt5.MeasureAsync(retriever, fixture.Id, task, ct);
 
-            var baselineFailed = await baseline.FailsBeforeChangeAsync(
-                fixture, task.BaselineTestCommand, ct);
+            var original = await baseline.MeasureAsync(fixture, task.BaselineTestCommand, null, ct);
+            var baselineFailed = original.Failed > 0;
 
             foreach (var mode in BaselineMode.ConditionsFor(index))
             {
